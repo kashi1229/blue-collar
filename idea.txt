@@ -39,7 +39,7 @@ They're experts at their trade. They're terrible at the business side. And they 
 | Layer | Tool | Cost |
 |---|---|---|
 | web App | next js | Free |
-| Voice Input | Whisper API (OpenAI) | ~$0.006/min |
+| Voice Input | opencode best voice model by api  | ~$0.006/min |
 | AI Brain | opencode zen model | Pay per use |
 | PDF Generation | PDFKit / React Native PDF | Free |
 | Payments | Stripe | 2.9% per transaction |

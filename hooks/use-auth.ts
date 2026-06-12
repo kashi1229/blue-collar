@@ -1,0 +1,97 @@
+'use client';
+
+import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
+import { getAppwriteAccount } from '@/lib/appwrite';
+import type { User } from '@/types';
+
+interface AuthContextType {
+  user: User | null;
+  isLoading: boolean;
+  isAuthenticated: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string, name: string) => Promise<void>;
+  logout: () => Promise<void>;
+  updateProfile: (data: Partial<User>) => void;
+  refreshUser: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export function AuthProvider({ children }: { readonly children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const refreshUser = useCallback(async () => {
+    try {
+      const account = getAppwriteAccount();
+      const session = await account.get();
+      setUser({
+        $id: session.$id,
+        email: session.email,
+        name: session.name,
+        businessName: (session.prefs as Record<string, string>)?.businessName || '',
+        trade: ((session.prefs as Record<string, string>)?.trade as User['trade']) || 'electrician',
+        serviceArea: (session.prefs as Record<string, string>)?.serviceArea || '',
+        phone: (session.prefs as Record<string, string>)?.phone || '',
+        plan: ((session.prefs as Record<string, string>)?.plan as User['plan']) || 'starter',
+        createdAt: session.$createdAt,
+      });
+    } catch {
+      setUser(null);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshUser();
+  }, [refreshUser]);
+
+  const login = useCallback(async (email: string, password: string) => {
+    const account = getAppwriteAccount();
+    await account.createEmailPasswordSession(email, password);
+    await refreshUser();
+  }, [refreshUser]);
+
+  const register = useCallback(async (email: string, password: string, name: string) => {
+    const account = getAppwriteAccount();
+    await account.create('unique()', email, password, name);
+    await account.createEmailPasswordSession(email, password);
+    await refreshUser();
+  }, [refreshUser]);
+
+  const logout = useCallback(async () => {
+    const account = getAppwriteAccount();
+    await account.deleteSession('current');
+    setUser(null);
+  }, []);
+
+  const updateProfile = useCallback((data: Partial<User>) => {
+    setUser(prev => prev ? { ...prev, ...data } : null);
+  }, []);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        isLoading,
+        isAuthenticated: !!user,
+        login,
+        register,
+        logout,
+        updateProfile,
+        refreshUser,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+}
