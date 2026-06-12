@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { motion, useScroll, useTransform } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   Mic, Search, FileText, Package, MessageSquare, Clock,
-  Zap, Shield, Star, ArrowRight, CheckCircle2,
+  Zap, Star, ArrowRight, CheckCircle2,
   Menu, X, ChevronRight, Play, TrendingUp, Users, DollarSign,
   Sun, Moon,
 } from 'lucide-react';

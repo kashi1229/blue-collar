@@ -3,15 +3,15 @@
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
+
 import {
   LayoutDashboard, Mic, Search, FileText, Package,
   MessageSquare, Clock, Settings, LogOut, Menu, X,
-  Bell, Sun, Moon, ChevronDown,
+  Bell, Sun, Moon,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+
 import { Avatar } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
+
 import { useTheme } from '@/components/theme-provider';
 import { cn } from '@/lib/utils';
 

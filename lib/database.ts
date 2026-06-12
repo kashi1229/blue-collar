@@ -15,6 +15,7 @@ import type {
 } from '@/types';
 
 const databases = () => getAppwriteDatabases();
+type AppwriteDoc = Record<string, unknown> & { $id: string };
 
 // ─── Users ───────────────────────────────────────────────
 
@@ -28,11 +29,11 @@ export async function createUser(data: Omit<User, '$id' | 'createdAt'>) {
 }
 
 export async function getUser(userId: string) {
-  return databases().getDocument<User>(
+  return databases().getDocument(
     appwriteConfig.databaseId,
     appwriteConfig.collections.users,
     userId
-  );
+  ) as Promise<Record<string, unknown>>;
 }
 
 export async function updateUser(userId: string, data: Partial<User>) {
@@ -59,7 +60,7 @@ export async function getJobs(
   userId: string,
   queries: string[] = []
 ) {
-  return databases().listDocuments<Job>(
+  return databases().listDocuments(
     appwriteConfig.databaseId,
     appwriteConfig.collections.jobs,
     [Query.equal('userId', userId), Query.orderDesc('createdAt'), ...queries]
@@ -67,7 +68,7 @@ export async function getJobs(
 }
 
 export async function getJob(jobId: string) {
-  return databases().getDocument<Job>(
+  return databases().getDocument(
     appwriteConfig.databaseId,
     appwriteConfig.collections.jobs,
     jobId
@@ -114,7 +115,7 @@ export async function createQuote(data: {
 }
 
 export async function getQuotes(jobId: string) {
-  return databases().listDocuments<Quote>(
+  return databases().listDocuments(
     appwriteConfig.databaseId,
     appwriteConfig.collections.quotes,
     [Query.equal('jobId', jobId), Query.orderDesc('createdAt')]
@@ -122,7 +123,7 @@ export async function getQuotes(jobId: string) {
 }
 
 export async function getQuote(quoteId: string) {
-  return databases().getDocument<Quote>(
+  return databases().getDocument(
     appwriteConfig.databaseId,
     appwriteConfig.collections.quotes,
     quoteId
@@ -162,7 +163,7 @@ export async function createInvoice(data: {
 }
 
 export async function getInvoices(userId: string) {
-  return databases().listDocuments<Invoice>(
+  return databases().listDocuments(
     appwriteConfig.databaseId,
     appwriteConfig.collections.invoices,
     [Query.equal('userId', userId), Query.orderDesc('createdAt')]
@@ -170,7 +171,7 @@ export async function getInvoices(userId: string) {
 }
 
 export async function getInvoice(invoiceId: string) {
-  return databases().getDocument<Invoice>(
+  return databases().getDocument(
     appwriteConfig.databaseId,
     appwriteConfig.collections.invoices,
     invoiceId
@@ -198,7 +199,7 @@ export async function createPartLookup(data: Omit<PartLookup, '$id' | 'createdAt
 }
 
 export async function getPartLookups(userId: string) {
-  return databases().listDocuments<PartLookup>(
+  return databases().listDocuments(
     appwriteConfig.databaseId,
     appwriteConfig.collections.parts,
     [Query.equal('userId', userId), Query.orderDesc('createdAt')]
@@ -217,7 +218,7 @@ export async function createCodeLookup(data: Omit<CodeLookup, '$id' | 'createdAt
 }
 
 export async function getCodeLookups(userId: string) {
-  return databases().listDocuments<CodeLookup>(
+  return databases().listDocuments(
     appwriteConfig.databaseId,
     appwriteConfig.collections.codeLookups,
     [Query.equal('userId', userId), Query.orderDesc('createdAt')]
@@ -240,7 +241,7 @@ export async function getMessages(userId: string, jobFilters?: string[]) {
   if (jobFilters?.length) {
     queries.push(Query.equal('jobId', jobFilters[0]));
   }
-  return databases().listDocuments<ClientMessage>(
+  return databases().listDocuments(
     appwriteConfig.databaseId,
     appwriteConfig.collections.messages,
     queries

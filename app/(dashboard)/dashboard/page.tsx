@@ -2,15 +2,14 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
+
 import {
   Mic, FileText, Search, TrendingUp, Clock,
-  DollarSign, Briefcase, ArrowUpRight, ArrowRight,
-  Plus,
+  DollarSign, Briefcase, ArrowRight,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+
 import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { formatCurrency, formatRelativeTime } from '@/lib/utils';
 
