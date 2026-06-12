@@ -1,65 +1,634 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { motion, useScroll, useTransform } from 'framer-motion';
+import {
+  Mic, Search, FileText, Package, MessageSquare, Clock,
+  Zap, Shield, Star, ArrowRight, CheckCircle2,
+  Menu, X, ChevronRight, Play, TrendingUp, Users, DollarSign,
+  Sun, Moon,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { ScrollAnimate } from '@/components/ui/scroll-animate';
+import { useTheme } from '@/components/theme-provider';
+import { cn } from '@/lib/utils';
+
+// ─── Navbar ──────────────────────────────────────────────
+
+function Navbar() {
+  const [scrolled, setScrolled] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const { theme, toggleTheme } = useTheme();
+
+  useEffect(() => {
+    const handleScroll = () => setScrolled(window.scrollY > 20);
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const navLinks = [
+    { label: 'Features', href: '#features' },
+    { label: 'How It Works', href: '#how-it-works' },
+    { label: 'Pricing', href: '#pricing' },
+  ];
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <nav
+      className={cn(
+        'fixed top-0 left-0 right-0 z-50 transition-all duration-300',
+        scrolled
+          ? 'bg-white/80 dark:bg-neutral-950/80 backdrop-blur-md border-b border-neutral-200 dark:border-neutral-800 shadow-sm'
+          : 'bg-transparent'
+      )}
+    >
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-16">
+          <Link href="/" className="flex items-center gap-2">
+            <div className="h-8 w-8 rounded-lg bg-brand-500 flex items-center justify-center">
+              <Zap className="h-5 w-5 text-white" />
+            </div>
+            <span className="font-bold text-lg text-neutral-900 dark:text-white">
+              Blue-Collar<span className="text-brand-500">AI</span>
+            </span>
+          </Link>
+
+          <div className="hidden md:flex items-center gap-8">
+            {navLinks.map(link => (
+              <a
+                key={link.href}
+                href={link.href}
+                className="text-sm font-medium text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors"
+              >
+                {link.label}
+              </a>
+            ))}
+          </div>
+
+          <div className="hidden md:flex items-center gap-3">
+            <button
+              onClick={toggleTheme}
+              className="p-2 rounded-lg text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+            >
+              {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+            </button>
+            <Link href="/sign-in">
+              <Button variant="ghost" size="sm">Sign In</Button>
+            </Link>
+            <Link href="/sign-up">
+              <Button size="sm">Get Started Free</Button>
+            </Link>
+          </div>
+
+          <button
+            onClick={() => setMobileOpen(!mobileOpen)}
+            className="md:hidden p-2 rounded-lg text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
+      </div>
+
+      {mobileOpen && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="md:hidden bg-white dark:bg-neutral-950 border-b border-neutral-200 dark:border-neutral-800 px-4 py-4 space-y-3"
+        >
+          {navLinks.map(link => (
+            <a
+              key={link.href}
+              href={link.href}
+              onClick={() => setMobileOpen(false)}
+              className="block text-sm font-medium text-neutral-600 dark:text-neutral-400 py-2"
+            >
+              {link.label}
+            </a>
+          ))}
+          <div className="flex gap-2 pt-2">
+            <Link href="/sign-in" className="flex-1">
+              <Button variant="secondary" size="sm" className="w-full">Sign In</Button>
+            </Link>
+            <Link href="/sign-up" className="flex-1">
+              <Button size="sm" className="w-full">Get Started</Button>
+            </Link>
+          </div>
+        </motion.div>
+      )}
+    </nav>
+  );
+}
+
+// ─── Hero ────────────────────────────────────────────────
+
+function Hero() {
+  return (
+    <section className="relative min-h-screen flex items-center overflow-hidden">
+      <div className="absolute inset-0 bg-gradient-to-b from-neutral-950 via-neutral-900 to-neutral-950" />
+      <div className="absolute inset-0 opacity-30" style={{
+        backgroundImage: 'radial-gradient(circle at 50% 50%, rgba(245, 158, 11, 0.15) 0%, transparent 50%)',
+      }} />
+      <div className="absolute inset-0 opacity-[0.03]" style={{
+        backgroundImage: `linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)`,
+        backgroundSize: '64px 64px',
+      }} />
+
+      <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-32 pb-20">
+        <motion.div
+          initial={{ opacity: 0, y: 32 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, ease: 'easeOut' }}
+          className="text-center"
+        >
+          <Badge className="mb-6 bg-brand-500/10 text-brand-400 border-brand-500/20">
+            <Zap className="h-3 w-3 mr-1" />
+            Built for Electricians
+          </Badge>
+
+          <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold text-white leading-tight tracking-tight">
+            Your Trade. Your Voice.
+            <br />
+            <span className="text-brand-400">Automated.</span>
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+
+          <p className="mt-6 text-lg sm:text-xl text-neutral-400 max-w-2xl mx-auto leading-relaxed">
+            Stop losing 3 hours a day to paperwork. Describe a job out loud, and AI generates
+            professional quotes, looks up codes, and gets you paid faster.
+          </p>
+
+          <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
+            <Link href="/sign-up">
+              <Button size="lg" className="text-base px-8 shadow-lg shadow-brand-500/20">
+                Start Free Trial
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
+            <Button variant="secondary" size="lg" className="text-base px-8 border-neutral-700 text-neutral-300 hover:bg-neutral-800">
+              <Play className="h-4 w-4" />
+              Watch Demo
+            </Button>
+          </div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.3 }}
+            className="mt-16 grid grid-cols-3 gap-8 max-w-lg mx-auto"
+          >
+            {[
+              { icon: Clock, value: '2-3 hrs', label: 'Saved Daily' },
+              { icon: Users, value: '7M+', label: 'Electricians' },
+              { icon: TrendingUp, value: '#1', label: 'Voice-First Tool' },
+            ].map((stat, i) => (
+              <div key={i} className="text-center">
+                <stat.icon className="h-5 w-5 text-brand-400 mx-auto mb-2" />
+                <div className="text-2xl font-bold text-white">{stat.value}</div>
+                <div className="text-xs text-neutral-500 mt-1">{stat.label}</div>
+              </div>
+            ))}
+          </motion.div>
+        </motion.div>
+      </div>
+    </section>
+  );
+}
+
+// ─── Features ────────────────────────────────────────────
+
+const features = [
+  {
+    icon: Mic,
+    title: 'Voice Estimator',
+    description: 'Describe a job out loud. AI generates a professional quote with line items in seconds.',
+  },
+  {
+    icon: Search,
+    title: 'Code Lookup',
+    description: 'Ask any building code question. Get instant NEC answers with section references.',
+  },
+  {
+    icon: FileText,
+    title: 'Invoice & Payment',
+    description: 'Auto-generate invoices from completed jobs. Collect payments via Stripe.',
+  },
+  {
+    icon: Package,
+    title: 'Parts Assistant',
+    description: 'Describe what you need. AI finds exact part numbers and supplier availability.',
+  },
+  {
+    icon: MessageSquare,
+    title: 'Client Texting AI',
+    description: 'Auto-respond to client texts while you\'re on the job. Never miss a lead.',
+  },
+  {
+    icon: Clock,
+    title: 'Job History',
+    description: 'Every job, every client, searchable by voice. Your entire business in one place.',
+  },
+];
+
+function Features() {
+  return (
+    <section id="features" className="py-24 bg-white dark:bg-neutral-950">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <ScrollAnimate>
+          <div className="text-center mb-16">
+            <Badge className="mb-4">Features</Badge>
+            <h2 className="text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-white">
+              Everything You Need.
+              <br />
+              Nothing You Don&apos;t.
+            </h2>
+            <p className="mt-4 text-lg text-neutral-500 max-w-xl mx-auto">
+              Six powerful tools built specifically for trade professionals.
+            </p>
+          </div>
+        </ScrollAnimate>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {features.map((feature, i) => (
+            <ScrollAnimate key={i} delay={i * 0.1}>
+              <Card className="h-full hover:shadow-lg hover:-translate-y-1 transition-all duration-300 group cursor-default">
+                <div className="h-12 w-12 rounded-xl bg-brand-500/10 flex items-center justify-center mb-4 group-hover:bg-brand-500/20 transition-colors">
+                  <feature.icon className="h-6 w-6 text-brand-500" />
+                </div>
+                <h3 className="text-lg font-semibold text-neutral-900 dark:text-white mb-2">
+                  {feature.title}
+                </h3>
+                <p className="text-neutral-500 dark:text-neutral-400 text-sm leading-relaxed">
+                  {feature.description}
+                </p>
+              </Card>
+            </ScrollAnimate>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ─── How It Works ────────────────────────────────────────
+
+const steps = [
+  {
+    number: '01',
+    title: 'Speak Your Job',
+    description: 'Tap the mic and describe the job in plain English. No typing needed.',
+    icon: Mic,
+  },
+  {
+    number: '02',
+    title: 'AI Does the Work',
+    description: 'AI generates quotes, looks up codes, finds parts, and drafts messages.',
+    icon: Zap,
+  },
+  {
+    number: '03',
+    title: 'Get Paid Faster',
+    description: 'Send professional invoices. Collect payments instantly via Stripe.',
+    icon: DollarSign,
+  },
+];
+
+function HowItWorks() {
+  return (
+    <section id="how-it-works" className="py-24 bg-neutral-50 dark:bg-neutral-900">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <ScrollAnimate>
+          <div className="text-center mb-16">
+            <Badge className="mb-4">How It Works</Badge>
+            <h2 className="text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-white">
+              Three Steps to Smarter Business
+            </h2>
+          </div>
+        </ScrollAnimate>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
+          <div className="hidden md:block absolute top-16 left-[20%] right-[20%] h-0.5 bg-gradient-to-r from-brand-200 via-brand-400 to-brand-200 dark:from-brand-800 dark:via-brand-500 dark:to-brand-800" />
+
+          {steps.map((step, i) => (
+            <ScrollAnimate key={i} delay={i * 0.15}>
+              <div className="relative text-center">
+                <div className="relative z-10 mx-auto mb-6">
+                  <div className="h-16 w-16 rounded-2xl bg-brand-500 flex items-center justify-center mx-auto shadow-lg shadow-brand-500/20">
+                    <step.icon className="h-8 w-8 text-white" />
+                  </div>
+                  <div className="absolute -top-2 -right-2 h-7 w-7 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-bold flex items-center justify-center">
+                    {step.number}
+                  </div>
+                </div>
+                <h3 className="text-xl font-semibold text-neutral-900 dark:text-white mb-2">
+                  {step.title}
+                </h3>
+                <p className="text-neutral-500 dark:text-neutral-400 text-sm leading-relaxed max-w-xs mx-auto">
+                  {step.description}
+                </p>
+              </div>
+            </ScrollAnimate>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ─── Pricing ─────────────────────────────────────────────
+
+const plans = [
+  {
+    name: 'Starter',
+    price: 49,
+    description: 'For solo electricians getting started',
+    features: [
+      'Voice Estimator',
+      'Invoice & Payments',
+      'Job History (50 jobs/mo)',
+      'Email support',
+    ],
+    cta: 'Start Free Trial',
+    highlighted: false,
+  },
+  {
+    name: 'Pro',
+    price: 99,
+    description: 'For growing electrical businesses',
+    features: [
+      'Everything in Starter',
+      'Code Lookup (unlimited)',
+      'Parts Assistant',
+      'Job History (unlimited)',
+      'Priority support',
+      'Custom branding',
+    ],
+    cta: 'Start Free Trial',
+    highlighted: true,
+  },
+  {
+    name: 'Business',
+    price: 199,
+    description: 'For teams and contractors',
+    features: [
+      'Everything in Pro',
+      'Client Texting AI',
+      'Team accounts (5 users)',
+      'Advanced analytics',
+      'API access',
+      'Dedicated support',
+    ],
+    cta: 'Contact Sales',
+    highlighted: false,
+  },
+];
+
+function Pricing() {
+  return (
+    <section id="pricing" className="py-24 bg-white dark:bg-neutral-950">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <ScrollAnimate>
+          <div className="text-center mb-16">
+            <Badge className="mb-4">Pricing</Badge>
+            <h2 className="text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-white">
+              Simple, Transparent Pricing
+            </h2>
+            <p className="mt-4 text-lg text-neutral-500 max-w-xl mx-auto">
+              Start free. Upgrade when you&apos;re ready. No hidden fees.
+            </p>
+          </div>
+        </ScrollAnimate>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          {plans.map((plan, i) => (
+            <ScrollAnimate key={i} delay={i * 0.1}>
+              <Card
+                className={cn(
+                  'h-full flex flex-col',
+                  plan.highlighted && 'border-brand-500 shadow-lg shadow-brand-500/10 relative'
+                )}
+              >
+                {plan.highlighted && (
+                  <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                    <Badge className="bg-brand-500 text-white">Most Popular</Badge>
+                  </div>
+                )}
+                <div className="mb-6">
+                  <h3 className="text-xl font-semibold text-neutral-900 dark:text-white">
+                    {plan.name}
+                  </h3>
+                  <p className="text-sm text-neutral-500 mt-1">{plan.description}</p>
+                  <div className="mt-4 flex items-baseline gap-1">
+                    <span className="text-4xl font-bold text-neutral-900 dark:text-white">
+                      ${plan.price}
+                    </span>
+                    <span className="text-neutral-500">/mo</span>
+                  </div>
+                </div>
+
+                <ul className="space-y-3 mb-8 flex-1">
+                  {plan.features.map((feature, j) => (
+                    <li key={j} className="flex items-start gap-2 text-sm text-neutral-600 dark:text-neutral-400">
+                      <CheckCircle2 className="h-4 w-4 text-brand-500 mt-0.5 shrink-0" />
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+
+                <Link href="/sign-up">
+                  <Button
+                    variant={plan.highlighted ? 'primary' : 'secondary'}
+                    className="w-full"
+                  >
+                    {plan.cta}
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+              </Card>
+            </ScrollAnimate>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ─── Testimonials ────────────────────────────────────────
+
+const testimonials = [
+  {
+    name: 'Mike Rodriguez',
+    trade: 'Master Electrician, 15 years',
+    quote: 'I used to spend 2 hours every night writing quotes. Now I do it in 30 seconds between jobs. This app paid for itself on day one.',
+    rating: 5,
+  },
+  {
+    name: 'Sarah Chen',
+    trade: 'Electrical Contractor',
+    quote: 'The code lookup feature alone is worth $99/month. No more flipping through my NEC book on job sites.',
+    rating: 5,
+  },
+  {
+    name: 'James Walker',
+    trade: 'Journeyman Electrician',
+    quote: 'My clients love getting professional quotes instantly. I\'ve closed 40% more jobs since I started using Blue-Collar AI.',
+    rating: 5,
+  },
+];
+
+function Testimonials() {
+  return (
+    <section className="py-24 bg-neutral-50 dark:bg-neutral-900">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <ScrollAnimate>
+          <div className="text-center mb-16">
+            <Badge className="mb-4">Testimonials</Badge>
+            <h2 className="text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-white">
+              Trusted by Electricians
+            </h2>
+          </div>
+        </ScrollAnimate>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {testimonials.map((t, i) => (
+            <ScrollAnimate key={i} delay={i * 0.1}>
+              <Card className="h-full flex flex-col">
+                <div className="flex gap-1 mb-4">
+                  {Array.from({ length: t.rating }).map((_, j) => (
+                    <Star key={j} className="h-4 w-4 fill-brand-400 text-brand-400" />
+                  ))}
+                </div>
+                <p className="text-neutral-600 dark:text-neutral-400 text-sm leading-relaxed flex-1 italic">
+                  &ldquo;{t.quote}&rdquo;
+                </p>
+                <div className="mt-6 pt-4 border-t border-neutral-200 dark:border-neutral-800">
+                  <div className="font-medium text-neutral-900 dark:text-white text-sm">
+                    {t.name}
+                  </div>
+                  <div className="text-xs text-neutral-500">{t.trade}</div>
+                </div>
+              </Card>
+            </ScrollAnimate>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ─── CTA ─────────────────────────────────────────────────
+
+function CTA() {
+  return (
+    <section className="py-24 bg-gradient-to-r from-brand-600 to-brand-500">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <ScrollAnimate>
+          <h2 className="text-3xl sm:text-4xl font-bold text-white mb-4">
+            Ready to Work Smarter?
+          </h2>
+          <p className="text-lg text-brand-100 mb-8 max-w-xl mx-auto">
+            Join 500+ electricians who are saving hours every week. Start your free trial today.
+          </p>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-md mx-auto">
+            <input
+              type="email"
+              placeholder="Enter your email"
+              className="w-full sm:flex-1 h-12 px-4 rounded-lg bg-white/10 border border-white/20 text-white placeholder:text-brand-200 focus:outline-none focus:ring-2 focus:ring-white/30"
+            />
+            <Button size="lg" className="w-full sm:w-auto bg-white text-brand-600 hover:bg-brand-50">
+              Get Early Access
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </div>
+          <p className="mt-4 text-sm text-brand-200">
+            No credit card required. Free for 14 days.
+          </p>
+        </ScrollAnimate>
+      </div>
+    </section>
+  );
+}
+
+// ─── Footer ──────────────────────────────────────────────
+
+function Footer() {
+  return (
+    <footer className="py-12 bg-neutral-950 border-t border-neutral-800">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-8">
+          <div>
+            <h4 className="font-semibold text-white text-sm mb-4">Product</h4>
+            <ul className="space-y-2">
+              {['Features', 'Pricing', 'Integrations', 'API'].map(item => (
+                <li key={item}>
+                  <a href="#" className="text-sm text-neutral-400 hover:text-white transition-colors">{item}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h4 className="font-semibold text-white text-sm mb-4">Company</h4>
+            <ul className="space-y-2">
+              {['About', 'Blog', 'Careers', 'Contact'].map(item => (
+                <li key={item}>
+                  <a href="#" className="text-sm text-neutral-400 hover:text-white transition-colors">{item}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h4 className="font-semibold text-white text-sm mb-4">Resources</h4>
+            <ul className="space-y-2">
+              {['Documentation', 'Help Center', 'Community', 'Status'].map(item => (
+                <li key={item}>
+                  <a href="#" className="text-sm text-neutral-400 hover:text-white transition-colors">{item}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h4 className="font-semibold text-white text-sm mb-4">Legal</h4>
+            <ul className="space-y-2">
+              {['Privacy', 'Terms', 'Security', 'Cookies'].map(item => (
+                <li key={item}>
+                  <a href="#" className="text-sm text-neutral-400 hover:text-white transition-colors">{item}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <div className="pt-8 border-t border-neutral-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <div className="h-6 w-6 rounded bg-brand-500 flex items-center justify-center">
+              <Zap className="h-4 w-4 text-white" />
+            </div>
+            <span className="text-sm font-semibold text-white">
+              Blue-Collar<span className="text-brand-400">AI</span>
+            </span>
+          </div>
+          <p className="text-xs text-neutral-500">
+            &copy; 2026 Blue-Collar AI. All rights reserved.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+      </div>
+    </footer>
+  );
+}
+
+// ─── Main Landing Page ───────────────────────────────────
+
+export default function LandingPage() {
+  return (
+    <div className="min-h-screen">
+      <Navbar />
+      <Hero />
+      <Features />
+      <HowItWorks />
+      <Pricing />
+      <Testimonials />
+      <CTA />
+      <Footer />
     </div>
   );
 }

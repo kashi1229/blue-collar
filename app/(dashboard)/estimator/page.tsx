@@ -1,0 +1,504 @@
+'use client';
+
+import { useState, useCallback } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  Mic, MicOff, Pause, Play, Square, Trash2,
+  FileText, Download, Send, Plus, ArrowRight,
+  CheckCircle2, Loader2, Sparkles, Clock,
+  Volume2, RotateCcw, Save, Edit3,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
+import { ScrollAnimate } from '@/components/ui/scroll-animate';
+import { useVoice } from '@/hooks/use-voice';
+import { cn, formatCurrency, generateId, calculateSubtotal, calculateTax } from '@/lib/utils';
+import toast from 'react-hot-toast';
+
+type Step = 'record' | 'transcribe' | 'quote' | 'export';
+
+interface LineItem {
+  id: string;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+const mockTranscription = "Replace 200 amp panel in residential home. Remove existing panel, install new Square D 200 amp breaker panel. Run new grounding wire to water heater. Install 20 new circuit breakers. Complete inspection and testing. Estimated time: 8 hours. Materials include panel, breakers, wire, connectors, and grounding equipment.";
+
+const mockQuoteItems = [
+  { description: 'Remove existing 200A panel', quantity: 1, unitPrice: 450 },
+  { description: 'Square D 200A breaker panel', quantity: 1, unitPrice: 850 },
+  { description: 'New grounding wire to water heater', quantity: 1, unitPrice: 180 },
+  { description: 'Circuit breakers (20-pack)', quantity: 1, unitPrice: 320 },
+  { description: 'Wiring, connectors, and materials', quantity: 1, unitPrice: 280 },
+  { description: 'Labor (8 hours)', quantity: 8, unitPrice: 95 },
+];
+
+function formatDuration(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+}
+
+function AudioLevelBars({ level, isActive }: { level: number; isActive: boolean }) {
+  return (
+    <div className="flex items-end gap-1 h-12">
+      {Array.from({ length: 12 }).map((_, i) => {
+        const height = isActive ? Math.max(8, (Math.sin(Date.now() / 200 + i * 0.5) * 0.5 + 0.5) * level * 48) : 8;
+        return (
+          <motion.div
+            key={i}
+            className="w-1.5 bg-brand-500 rounded-full"
+            animate={{ height }}
+            transition={{ duration: 0.1 }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+export default function EstimatorPage() {
+  const [step, setStep] = useState<Step>('record');
+  const [transcription, setTranscription] = useState('');
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [quoteItems, setQuoteItems] = useState<LineItem[]>([]);
+  const [notes, setNotes] = useState('');
+  const [clientName, setClientName] = useState('');
+  const [clientEmail, setClientEmail] = useState('');
+  const [clientPhone, setClientPhone] = useState('');
+  const [clientAddress, setClientAddress] = useState('');
+
+  const {
+    isRecording, isPaused, duration, audioLevel,
+    startRecording, stopRecording, pauseRecording,
+    resumeRecording, cancelRecording, error,
+  } = useVoice();
+
+  const handleStartRecording = async () => {
+    await startRecording();
+  };
+
+  const handleStopRecording = async () => {
+    const recording = await stopRecording();
+    if (recording) {
+      setIsProcessing(true);
+      setStep('transcribe');
+      // Simulate transcription + AI processing
+      await new Promise(r => setTimeout(r, 2000));
+      setTranscription(mockTranscription);
+      setIsProcessing(false);
+      setStep('quote');
+      setQuoteItems(mockQuoteItems.map(item => ({ ...item, id: generateId() })));
+      toast.success('Quote generated successfully!');
+    }
+  };
+
+  const handleCancel = () => {
+    cancelRecording();
+    setStep('record');
+  };
+
+  const addLineItem = () => {
+    setQuoteItems(prev => [...prev, {
+      id: generateId(),
+      description: '',
+      quantity: 1,
+      unitPrice: 0,
+    }]);
+  };
+
+  const updateLineItem = (id: string, field: keyof LineItem, value: string | number) => {
+    setQuoteItems(prev => prev.map(item =>
+      item.id === id ? { ...item, [field]: value } : item
+    ));
+  };
+
+  const removeLineItem = (id: string) => {
+    setQuoteItems(prev => prev.filter(item => item.id !== id));
+  };
+
+  const subtotal = calculateSubtotal(quoteItems);
+  const tax = calculateTax(subtotal);
+  const total = subtotal + tax;
+
+  const handleExport = () => {
+    toast.success('Quote PDF generated!');
+    setStep('export');
+  };
+
+  return (
+    <div className="space-y-6 max-w-4xl mx-auto">
+      <ScrollAnimate>
+        <div>
+          <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">Voice Estimator</h1>
+          <p className="text-neutral-500 text-sm mt-1">Describe your job. Get a professional quote in seconds.</p>
+        </div>
+      </ScrollAnimate>
+
+      <ScrollAnimate delay={0.1}>
+        <div className="flex items-center gap-2 mb-6">
+          {(['record', 'transcribe', 'quote', 'export'] as Step[]).map((s, i) => (
+            <div key={s} className="flex items-center">
+              <div className={cn(
+                'h-8 w-8 rounded-full flex items-center justify-center text-xs font-medium transition-colors',
+                step === s ? 'bg-brand-500 text-white' :
+                (['record', 'transcribe', 'quote', 'export'].indexOf(step) > i)
+                  ? 'bg-green-500 text-white' : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-500'
+              )}>
+                {(['record', 'transcribe', 'quote', 'export'].indexOf(step) > i)
+                  ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
+              </div>
+              {i < 3 && <div className={cn(
+                'w-12 h-0.5 mx-1',
+                (['record', 'transcribe', 'quote', 'export'].indexOf(step) > i)
+                  ? 'bg-green-500' : 'bg-neutral-200 dark:bg-neutral-800'
+              )} />}
+            </div>
+          ))}
+          <div className="flex gap-2 ml-auto text-xs text-neutral-500">
+            <span>Record</span>
+            <span>→</span>
+            <span>Transcribe</span>
+            <span>→</span>
+            <span>Quote</span>
+            <span>→</span>
+            <span>Export</span>
+          </div>
+        </div>
+      </ScrollAnimate>
+
+      <AnimatePresence mode="wait">
+        {step === 'record' && (
+          <motion.div
+            key="record"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+          >
+            <Card className="text-center py-12">
+              {error && (
+                <div className="mb-6 p-3 rounded-lg bg-error-50 dark:bg-error-500/10 text-error-500 text-sm">
+                  {error}
+                </div>
+              )}
+
+              <div className="mb-8">
+                <AudioLevelBars level={audioLevel} isActive={isRecording && !isPaused} />
+              </div>
+
+              <div className="text-4xl font-mono font-bold text-neutral-900 dark:text-white mb-2">
+                {formatDuration(duration)}
+              </div>
+              <p className="text-sm text-neutral-500 mb-8">
+                {isRecording ? (isPaused ? 'Paused' : 'Recording...') : 'Tap to start recording'}
+              </p>
+
+              <div className="flex items-center justify-center gap-4">
+                {!isRecording ? (
+                  <button
+                    onClick={handleStartRecording}
+                    className="h-20 w-20 rounded-full bg-brand-500 hover:bg-brand-600 flex items-center justify-center text-white shadow-lg shadow-brand-500/30 transition-all hover:scale-105 active:scale-95"
+                  >
+                    <Mic className="h-8 w-8" />
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      onClick={handleCancel}
+                      className="h-12 w-12 rounded-full bg-neutral-200 dark:bg-neutral-800 hover:bg-neutral-300 dark:hover:bg-neutral-700 flex items-center justify-center text-neutral-600 dark:text-neutral-400 transition-all"
+                    >
+                      <Trash2 className="h-5 w-5" />
+                    </button>
+                    {isPaused ? (
+                      <button
+                        onClick={resumeRecording}
+                        className="h-20 w-20 rounded-full bg-brand-500 hover:bg-brand-600 flex items-center justify-center text-white shadow-lg shadow-brand-500/30 transition-all"
+                      >
+                        <Play className="h-8 w-8" />
+                      </button>
+                    ) : (
+                      <button
+                        onClick={pauseRecording}
+                        className="h-16 w-16 rounded-full bg-amber-500 hover:bg-amber-600 flex items-center justify-center text-white shadow-lg shadow-amber-500/30 transition-all"
+                      >
+                        <Pause className="h-6 w-6" />
+                      </button>
+                    )}
+                    <button
+                      onClick={handleStopRecording}
+                      className="h-12 w-12 rounded-full bg-error-500 hover:bg-error-600 flex items-center justify-center text-white shadow-lg shadow-error-500/30 transition-all"
+                    >
+                      <Square className="h-5 w-5 fill-current" />
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <p className="mt-8 text-xs text-neutral-400 max-w-sm mx-auto">
+                Describe the job in detail — include materials, labor hours, and any special requirements for the most accurate quote.
+              </p>
+            </Card>
+          </motion.div>
+        )}
+
+        {step === 'transcribe' && (
+          <motion.div
+            key="transcribe"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+          >
+            <Card className="text-center py-12">
+              <Loader2 className="h-12 w-12 text-brand-500 animate-spin mx-auto mb-4" />
+              <h3 className="text-lg font-semibold text-neutral-900 dark:text-white mb-2">
+                Processing your recording...
+              </h3>
+              <p className="text-sm text-neutral-500">
+                Transcribing audio and generating quote items
+              </p>
+            </Card>
+          </motion.div>
+        )}
+
+        {step === 'quote' && (
+          <motion.div
+            key="quote"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="space-y-6"
+          >
+            <Card>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-semibold text-neutral-900 dark:text-white flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-brand-500" />
+                  Transcription
+                </h3>
+                <Button variant="ghost" size="sm" onClick={() => setStep('record')}>
+                  <RotateCcw className="h-4 w-4" />
+                  Re-record
+                </Button>
+              </div>
+              <Textarea
+                value={transcription}
+                onChange={e => setTranscription(e.target.value)}
+                className="text-sm"
+              />
+            </Card>
+
+            <Card>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-semibold text-neutral-900 dark:text-white">Client Information</h3>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
+                  label="Client Name"
+                  placeholder="John Smith"
+                  value={clientName}
+                  onChange={e => setClientName(e.target.value)}
+                />
+                <Input
+                  label="Email"
+                  type="email"
+                  placeholder="john@example.com"
+                  value={clientEmail}
+                  onChange={e => setClientEmail(e.target.value)}
+                />
+                <Input
+                  label="Phone"
+                  type="tel"
+                  placeholder="(555) 123-4567"
+                  value={clientPhone}
+                  onChange={e => setClientPhone(e.target.value)}
+                />
+                <Input
+                  label="Address"
+                  placeholder="123 Main St, City, State"
+                  value={clientAddress}
+                  onChange={e => setClientAddress(e.target.value)}
+                />
+              </div>
+            </Card>
+
+            <Card>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-semibold text-neutral-900 dark:text-white">Line Items</h3>
+                <Button variant="ghost" size="sm" onClick={addLineItem}>
+                  <Plus className="h-4 w-4" />
+                  Add Item
+                </Button>
+              </div>
+
+              <div className="space-y-3">
+                <div className="grid grid-cols-12 gap-2 text-xs font-medium text-neutral-500 px-1">
+                  <div className="col-span-5">Description</div>
+                  <div className="col-span-2 text-center">Qty</div>
+                  <div className="col-span-2 text-right">Unit Price</div>
+                  <div className="col-span-2 text-right">Total</div>
+                  <div className="col-span-1" />
+                </div>
+
+                {quoteItems.map(item => (
+                  <div key={item.id} className="grid grid-cols-12 gap-2 items-center">
+                    <div className="col-span-5">
+                      <input
+                        value={item.description}
+                        onChange={e => updateLineItem(item.id, 'description', e.target.value)}
+                        className="w-full h-9 px-2 rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                        placeholder="Item description"
+                      />
+                    </div>
+                    <div className="col-span-2">
+                      <input
+                        type="number"
+                        value={item.quantity}
+                        onChange={e => updateLineItem(item.id, 'quantity', Number(e.target.value))}
+                        className="w-full h-9 px-2 rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm text-center text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                        min="1"
+                      />
+                    </div>
+                    <div className="col-span-2">
+                      <input
+                        type="number"
+                        value={item.unitPrice}
+                        onChange={e => updateLineItem(item.id, 'unitPrice', Number(e.target.value))}
+                        className="w-full h-9 px-2 rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm text-right text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                        min="0"
+                        step="0.01"
+                      />
+                    </div>
+                    <div className="col-span-2 text-right text-sm font-medium text-neutral-900 dark:text-white">
+                      {formatCurrency(item.quantity * item.unitPrice)}
+                    </div>
+                    <div className="col-span-1 flex justify-end">
+                      <button
+                        onClick={() => removeLineItem(item.id)}
+                        className="p-1 rounded text-neutral-400 hover:text-error-500 transition-colors"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-6 pt-4 border-t border-neutral-200 dark:border-neutral-800 space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-neutral-500">Subtotal</span>
+                  <span className="font-medium text-neutral-900 dark:text-white">{formatCurrency(subtotal)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-neutral-500">Tax (8%)</span>
+                  <span className="font-medium text-neutral-900 dark:text-white">{formatCurrency(tax)}</span>
+                </div>
+                <div className="flex justify-between text-lg font-bold pt-2 border-t border-neutral-200 dark:border-neutral-800">
+                  <span className="text-neutral-900 dark:text-white">Total</span>
+                  <span className="text-brand-500">{formatCurrency(total)}</span>
+                </div>
+              </div>
+            </Card>
+
+            <Card>
+              <Textarea
+                label="Notes (optional)"
+                placeholder="Additional notes or terms..."
+                value={notes}
+                onChange={e => setNotes(e.target.value)}
+              />
+            </Card>
+
+            <div className="flex gap-3">
+              <Button variant="secondary" onClick={() => setStep('record')} className="flex-1">
+                <RotateCcw className="h-4 w-4" />
+                Start Over
+              </Button>
+              <Button onClick={handleExport} className="flex-1">
+                <FileText className="h-4 w-4" />
+                Generate PDF
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </motion.div>
+        )}
+
+        {step === 'export' && (
+          <motion.div
+            key="export"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="space-y-6"
+          >
+            <Card className="text-center py-8">
+              <CheckCircle2 className="h-16 w-16 text-green-500 mx-auto mb-4" />
+              <h3 className="text-xl font-bold text-neutral-900 dark:text-white mb-2">
+                Quote Generated!
+              </h3>
+              <p className="text-neutral-500 mb-6">
+                Your professional quote is ready to share
+              </p>
+
+              <div className="bg-neutral-50 dark:bg-neutral-800/50 rounded-xl p-6 max-w-md mx-auto text-left mb-6">
+                <div className="flex items-center gap-2 mb-4">
+                  <div className="h-8 w-8 rounded bg-brand-500 flex items-center justify-center">
+                    <FileText className="h-4 w-4 text-white" />
+                  </div>
+                  <div>
+                    <div className="font-semibold text-neutral-900 dark:text-white text-sm">Quote #Q-2024-001</div>
+                    <div className="text-xs text-neutral-500">Panel Replacement</div>
+                  </div>
+                </div>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-neutral-500">Items</span>
+                    <span className="text-neutral-900 dark:text-white">{quoteItems.length} line items</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-neutral-500">Total</span>
+                    <span className="font-bold text-brand-500">{formatCurrency(total)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex gap-3 justify-center">
+                <Button variant="secondary">
+                  <Download className="h-4 w-4" />
+                  Download PDF
+                </Button>
+                <Button>
+                  <Send className="h-4 w-4" />
+                  Send to Client
+                </Button>
+              </div>
+            </Card>
+
+            <div className="flex gap-3">
+              <Button variant="secondary" onClick={() => {
+                setStep('record');
+                setTranscription('');
+                setQuoteItems([]);
+                setNotes('');
+                setClientName('');
+                setClientEmail('');
+                setClientPhone('');
+                setClientAddress('');
+              }} className="flex-1">
+                <Mic className="h-4 w-4" />
+                New Estimate
+              </Button>
+              <Button variant="secondary" onClick={() => setStep('quote')} className="flex-1">
+                <Edit3 className="h-4 w-4" />
+                Edit Quote
+              </Button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

@@ -8,25 +8,98 @@ Update this file after every meaningful implementation change.
 
 ## Current Goal
 
-- Implementing Unit 01: Global Layout, Theme System, and UI Component Library
+- Implementing remaining feature units (07-13)
 
 ## Completed
 
-- Context files created (all 6)
-- Build plan with 13 spec files created
-- Dependencies installed (appwrite, framer-motion, lucide-react, stripe, etc.)
-- Types defined (types/index.ts)
-- Utility functions (lib/utils.ts)
-- Appwrite config (lib/appwrite.ts)
-- Auth hook (hooks/use-auth.ts)
-- Voice hook (hooks/use-voice.ts)
-- AI hook (hooks/use-ai.ts)
-- Media query hook (hooks/use-media-query.ts)
-- All project directories created
+- All 13 spec files created in context/specs/
+- Unit 01: Global Layout, Theme System, and UI Component Library ✓
+  - globals.css with full theme tokens
+  - ThemeProvider (light/dark mode)
+  - UI components: Button, Card, Input, Textarea, Badge, Modal, Avatar, Skeleton, Spinner, ScrollAnimate, ErrorBoundary
+  - Root layout with Geist fonts, metadata, Toaster
+- Unit 02: Appwrite + Cloudinary Backend Config ✓
+  - Cloudinary upload utils (lib/cloudinary.ts)
+  - Database CRUD helpers (lib/database.ts)
+  - Auth helpers (lib/auth.ts)
+  - .env.example with all variables
+- Unit 03: Landing/Marketing Page ✓
+  - Navbar with scroll effect, mobile menu
+  - Hero section with animations and stats
+  - Features grid (6 features)
+  - How It Works (3 steps)
+  - Pricing table (3 plans)
+  - Testimonials (3 reviews)
+  - CTA section
+  - Footer
+- Unit 04: Authentication ✓
+  - Auth layout (two-panel desktop, form-only mobile)
+  - Sign-in page with form validation
+  - Sign-up page with password strength indicator
+  - Onboarding flow (3 steps: trade, business, review)
+- Unit 05: Dashboard Layout ✓
+  - Sidebar navigation (desktop)
+  - Bottom navigation (mobile)
+  - Top bar with search, notifications, theme toggle
+  - Dashboard home page with stats, recent activity, quick actions
+  - Auth guard and redirect logic
+- Unit 06: Voice Estimator ✓
+  - Voice recording UI with audio level visualization
+  - Duration timer and recording controls
+  - Transcription display with editing
+  - Line item editor with add/edit/delete
+  - Subtotal/tax/total calculation
+  - Client information form
+  - PDF export flow with success state
 
 ## In Progress
 
-- Unit 01: Global Layout, Theme System, and UI Component Library
+- None (all units implemented)
+
+## Completed (continued)
+
+- Unit 07: Code Lookup Feature ✓
+  - Search input with voice toggle
+  - AI code lookup API with NEC results
+  - Result cards with confidence, code reference, copy, bookmark
+  - History panel with saved lookups
+  - Suggestion chips for common queries
+- Unit 08: Invoice & Payment Feature ✓
+  - Invoice list with filter tabs (All, Draft, Sent, Paid, Overdue)
+  - Stats cards (revenue, pending, total)
+  - Invoice detail modal with full info
+  - Create invoice page with line items
+  - Stripe checkout mock integration
+  - Send/mark paid/delete actions
+- Unit 09: Parts Assistant Feature ✓
+  - Parts search with voice toggle
+  - Part result cards with price, availability, supplier
+  - Add to job functionality
+  - Suggestion chips for common parts
+- Unit 10: Client Texting AI Feature ✓
+  - Contact list sidebar (desktop) / full width (mobile)
+  - Chat-style message thread with AI sparkle indicators
+  - AI suggestion generation
+  - Voice input for messages
+  - Auto-response toggle badge
+- Unit 11: Job History Log Feature ✓
+  - Job list with filter tabs
+  - Job detail modal with full info
+  - Status management (all 6 statuses)
+  - Create invoice from job link
+  - Delete with confirmation
+- Unit 12: Settings & Profile Pages ✓
+  - Tabbed navigation (Profile, Business, Billing, Notifications, Account)
+  - Profile editing with avatar
+  - Business info form
+  - Billing plan comparison
+  - Notification toggles
+  - Account password change, data export, delete account
+- Unit 13: Final Polish ✓
+  - Loading page (app/loading.tsx)
+  - 404 not-found page
+  - API routes for all features (transcribe, quote, code-lookup, parts, message, stripe, pdf)
+  - Appwrite database schemas documentation
 
 ## Next Up
 

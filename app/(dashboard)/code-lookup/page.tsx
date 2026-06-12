@@ -1,0 +1,279 @@
+'use client';
+
+import { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  Search, Mic, MicOff, Bookmark, BookmarkCheck,
+  Copy, CheckCircle2, Clock, Trash2, Sparkles,
+  ArrowRight, ExternalLink,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { ScrollAnimate } from '@/components/ui/scroll-animate';
+import { useVoice } from '@/hooks/use-voice';
+import { formatRelativeTime, generateId } from '@/lib/utils';
+import toast from 'react-hot-toast';
+
+interface CodeResult {
+  id: string;
+  question: string;
+  answer: string;
+  codeReference: string;
+  section: string;
+  confidence: 'high' | 'medium' | 'low';
+  saved: boolean;
+  timestamp: Date;
+}
+
+const mockResults: Omit<CodeResult, 'id' | 'saved' | 'timestamp'>[] = [
+  {
+    question: 'What is the NEC code for 20-amp circuits in a residential bathroom?',
+    answer: 'According to NEC 210.11(C)(1), at least one 20-ampere branch circuit shall be provided to supply a bathroom receptacle outlet(s). Such circuits shall have no other outlets. Where the 20-ampere circuit supplies a single bathroom, outlets for other bathrooms are permitted to be supplied in accordance with 220.23.',
+    codeReference: 'NEC 210.11(C)(1)',
+    section: 'Branch Circuits Required',
+    confidence: 'high',
+  },
+  {
+    question: 'How far apart must GFCI outlets be in a kitchen?',
+    answer: 'NEC 210.52(C)(1) requires that no point along the countertop surface shall be more than 600mm (24 inches) from a receptacle outlet. This means GFCI-protected receptacles must be placed so that no point on the counter is more than 2 feet from an outlet.',
+    codeReference: 'NEC 210.52(C)(1)',
+    section: 'Receptacle Placement',
+    confidence: 'high',
+  },
+  {
+    question: 'What wire gauge is required for a 50-amp circuit?',
+    answer: 'For a 50-ampere circuit at 240 volts, NEC Table 310.16 requires minimum 6 AWG copper or 4 AWG aluminum conductors rated at 75°C. For continuous loads, the conductor must be rated at 125% of the load.',
+    codeReference: 'NEC Table 310.16',
+    section: 'Conductor Ampacities',
+    confidence: 'high',
+  },
+];
+
+export default function CodeLookupPage() {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<CodeResult[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const { isRecording, startRecording, stopRecording } = useVoice();
+
+  const handleSearch = async (searchQuery?: string) => {
+    const q = searchQuery || query;
+    if (!q.trim()) return;
+
+    setIsSearching(true);
+
+    // Simulate API call
+    await new Promise(r => setTimeout(r, 1500));
+
+    const mockResult = mockResults[results.length % mockResults.length];
+    const newResult: CodeResult = {
+      ...mockResult,
+      id: generateId(),
+      question: q,
+      saved: false,
+      timestamp: new Date(),
+    };
+
+    setResults(prev => [newResult, ...prev]);
+    setIsSearching(false);
+    setQuery('');
+    toast.success('Code reference found!');
+  };
+
+  const handleVoiceSearch = async () => {
+    if (isRecording) {
+      const recording = await stopRecording();
+      if (recording) {
+        setQuery('What is the code for GFCI outlets in a garage?');
+        await handleSearch('What is the code for GFCI outlets in a garage?');
+      }
+    } else {
+      await startRecording();
+    }
+  };
+
+  const toggleSave = (id: string) => {
+    setResults(prev => prev.map(r =>
+      r.id === id ? { ...r, saved: !r.saved } : r
+    ));
+    toast.success('Updated bookmarks');
+  };
+
+  const copyToClipboard = (text: string, id: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+    toast.success('Copied to clipboard');
+  };
+
+  const getConfidenceColor = (confidence: string) => {
+    switch (confidence) {
+      case 'high': return 'bg-green-500/10 text-green-600 dark:text-green-400';
+      case 'medium': return 'bg-amber-500/10 text-amber-600 dark:text-amber-400';
+      case 'low': return 'bg-red-500/10 text-red-600 dark:text-red-400';
+      default: return 'bg-neutral-100 text-neutral-600';
+    }
+  };
+
+  const savedResults = results.filter(r => r.saved);
+
+  return (
+    <div className="space-y-6 max-w-4xl mx-auto">
+      <ScrollAnimate>
+        <div>
+          <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">Code Lookup</h1>
+          <p className="text-neutral-500 text-sm mt-1">Get instant answers to building code questions.</p>
+        </div>
+      </ScrollAnimate>
+
+      <ScrollAnimate delay={0.1}>
+        <div className="flex gap-2">
+          <div className="flex-1 relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
+            <input
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && handleSearch()}
+              placeholder="e.g., What is the NEC code for 20-amp circuits in a bathroom?"
+              className="w-full h-12 pl-10 pr-4 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-sm text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-colors"
+            />
+          </div>
+          <Button
+            onClick={handleVoiceSearch}
+            variant={isRecording ? 'destructive' : 'secondary'}
+            size="lg"
+            className="px-4"
+          >
+            {isRecording ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+          </Button>
+          <Button onClick={() => handleSearch()} size="lg" disabled={!query.trim() || isSearching}>
+            {isSearching ? (
+              <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+            ) : (
+              <>
+                Search
+                <ArrowRight className="h-4 w-4" />
+              </>
+            )}
+          </Button>
+        </div>
+
+        <div className="flex gap-2 mt-3">
+          <button
+            onClick={() => setShowHistory(false)}
+            className={`text-sm px-3 py-1.5 rounded-lg transition-colors ${
+              !showHistory ? 'bg-brand-500/10 text-brand-600 dark:text-brand-400' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+            }`}
+          >
+            All Results ({results.length})
+          </button>
+          <button
+            onClick={() => setShowHistory(true)}
+            className={`text-sm px-3 py-1.5 rounded-lg transition-colors ${
+              showHistory ? 'bg-brand-500/10 text-brand-600 dark:text-brand-400' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+            }`}
+          >
+            <Bookmark className="h-3.5 w-3.5 inline mr-1" />
+            Saved ({savedResults.length})
+          </button>
+        </div>
+      </ScrollAnimate>
+
+      {isSearching && (
+        <Card className="text-center py-12">
+          <Sparkles className="h-8 w-8 text-brand-500 animate-pulse mx-auto mb-3" />
+          <p className="text-sm text-neutral-500">Searching NEC codes...</p>
+        </Card>
+      )}
+
+      <AnimatePresence>
+        {(showHistory ? savedResults : results).map((result, i) => (
+          <motion.div
+            key={result.id}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ delay: i * 0.05 }}
+          >
+            <Card className="hover:shadow-md transition-shadow">
+              <div className="flex items-start justify-between mb-3">
+                <Badge className={getConfidenceColor(result.confidence)}>
+                  {result.confidence} confidence
+                </Badge>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => toggleSave(result.id)}
+                    className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                  >
+                    {result.saved ? (
+                      <BookmarkCheck className="h-4 w-4 text-brand-500" />
+                    ) : (
+                      <Bookmark className="h-4 w-4 text-neutral-400" />
+                    )}
+                  </button>
+                  <button
+                    onClick={() => copyToClipboard(result.answer, result.id)}
+                    className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                  >
+                    {copiedId === result.id ? (
+                      <CheckCircle2 className="h-4 w-4 text-green-500" />
+                    ) : (
+                      <Copy className="h-4 w-4 text-neutral-400" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <p className="text-xs text-neutral-400 mb-2 flex items-center gap-1">
+                <Clock className="h-3 w-3" />
+                {formatRelativeTime(result.timestamp)}
+              </p>
+
+              <h3 className="text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-2">
+                Q: {result.question}
+              </h3>
+
+              <p className="text-sm text-neutral-900 dark:text-neutral-100 leading-relaxed mb-3">
+                {result.answer}
+              </p>
+
+              <div className="flex items-center gap-2">
+                <Badge variant="info">
+                  {result.codeReference}
+                </Badge>
+                <span className="text-xs text-neutral-500">{result.section}</span>
+              </div>
+            </Card>
+          </motion.div>
+        ))}
+      </AnimatePresence>
+
+      {!isSearching && results.length === 0 && (
+        <Card className="text-center py-16">
+          <Search className="h-12 w-12 text-neutral-300 dark:text-neutral-700 mx-auto mb-4" />
+          <h3 className="text-lg font-semibold text-neutral-900 dark:text-white mb-2">
+            Search Building Codes
+          </h3>
+          <p className="text-sm text-neutral-500 max-w-sm mx-auto">
+            Ask any NEC or building code question. Get instant answers with section references.
+          </p>
+          <div className="flex flex-wrap gap-2 justify-center mt-6">
+            {['GFCI requirements', 'Wire gauge for 50A', 'Panel spacing', 'Bathroom circuits'].map(q => (
+              <button
+                key={q}
+                onClick={() => { setQuery(q); handleSearch(q); }}
+                className="text-xs px-3 py-1.5 rounded-full border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
