@@ -1,0 +1,122 @@
+Let's build this. Here's the full blueprint:
+
+---
+
+## 🔧 Blue-Collar AI — Full Founder Blueprint
+
+---
+
+### 🎯 The Core Problem (Nail This First)
+
+Trade workers lose **2-3 hours every day** to:
+- Writing quotes/estimates by hand
+- Looking up building codes and compliance rules
+- Chasing invoices and payments
+- Ordering parts (wrong part, wrong size, constantly)
+- Answering client calls while on the job
+
+They're experts at their trade. They're terrible at the business side. And they hate it.
+
+---
+
+### 📱 What You Build (MVP Only)
+
+**One voice-first mobile app. Six core features:**
+
+1. **Voice Estimator** — Describe a job out loud → AI generates a professional quote PDF instantly
+2. **Code Lookup** — "What's the code for 20-amp circuits in a residential bathroom in Texas?" → instant answer
+3. **Invoice & Payment** — Auto-generate invoice from completed job, send via text, collect payment via Stripe
+4. **Parts Assistant** — Describe what you need → AI finds exact part numbers, checks Home Depot / supplier availability
+5. **Client Texting AI** — Handles "when are you coming?", "how much will it cost?" texts automatically while you're on the job
+6. **Job History Log** — Every job, every client, searchable by voice
+
+**Start with electricians only.** One trade. One pain. Dominate it, then expand.
+
+---
+
+### 🛠️ Tech Stack (Solo-Buildable)
+
+| Layer | Tool | Cost |
+|---|---|---|
+| web App | next js | Free |
+| Voice Input | Whisper API (OpenAI) | ~$0.006/min |
+| AI Brain | opencode zen model | Pay per use |
+| PDF Generation | PDFKit / React Native PDF | Free |
+| Payments | Stripe | 2.9% per transaction |
+| Backend |appwrite | Free tier |
+| Parts Lookup | Home Depot API + SerpAPI | ~$50/mo |
+| SMS/Calls/email | gmail provider/Twilio | ~$0.01/msg |
+| Hosting | Railway or Render | ~$20/mo |
+
+**Total monthly infra cost to start: ~$100-150/mo**
+
+---
+
+### 📅 8-Week MVP Roadmap
+
+**Weeks 1-2:** Set up React Native app skeleton, Supabase auth, basic voice recording → Whisper transcription pipeline
+
+**Weeks 3-4:** Build Voice Estimator + PDF output + Stripe invoicing. This alone is worth $50/month to any tradesperson.
+
+**Weeks 5-6:** Add Code Lookup (RAG over NEC electrical codes, local building codes) + Parts Assistant
+
+**Weeks 7-8:** Client SMS AI + Job History + polish. Beta test with 5 real electricians.
+
+**Launch on week 9.**
+
+---
+
+### 💰 Pricing & Revenue Model
+
+| Plan | Price | What's Included |
+|---|---|---|
+| Starter | $49/mo | Estimates, invoices, payments |
+| Pro | $99/mo | Everything + Code Lookup, Parts AI |
+| Business | $199/mo | Everything + Client SMS AI, team accounts |
+
+**100 users = $9,900/mo**
+**1,000 users = $99,000/mo**
+**10,000 users = ~$1M/mo**
+
+There are **7 million licensed electricians** in the US alone. You only need 0.1% to hit $1M/month.
+
+---
+
+### 🚀 Go-To-Market (Zero Budget)
+
+This is where most founders fail. Here's exactly what to do:
+
+**Month 1 — Find your first 10 users:**
+- Go to your local electrical supply store (like Rexel, Graybar, CED). Electricians come here every single morning. Talk to them. Show them the app on your phone. Give them 3 months free.
+- Post in Facebook Groups — search "electricians" — there are groups with 50K+ members
+- Post on Reddit: r/electricians, r/ContractorTalk
+
+**Month 2 — Get viral within the trade:**
+- Record a 60-second video of a real electrician using the voice estimator. Post on TikTok and YouTube Shorts. Trade content goes massively viral (see: @electricianu, millions of followers)
+- Every happy user = word of mouth to their entire crew
+
+**Month 3+ — Partner with suppliers:**
+- Approach electrical suppliers about a referral deal. They want their contractors to be more profitable. They'll promote your app to their entire customer base for free.
+
+---
+
+### 🏆 Why This Wins Long-Term
+
+- **Data moat:** After 6 months you have more electrical job pricing data than anyone on earth. That's a massive defensible asset.
+- **Expansion:** Electricians → Plumbers → HVAC → General Contractors. Same app, different trade-specific data.
+- **Enterprise play:** Staffing agencies and large contractors will pay $2K-10K/month for team versions with job management and analytics.
+- **Acquisition target:** ServiceTitan (valued at $9.5B) or Angi would pay hundreds of millions for your user base and data.
+
+---
+
+### ⚡ Your First Action This Week
+
+Don't write a single line of code yet. Do this:
+
+1. Find 3 electricians (neighbors, family connections, local supply store)
+2. Ask them: *"If you could talk to your phone and it would write your quotes for you, would you pay $50/month for that?"*
+3. If 2 out of 3 say yes — you have a business. Start building.
+
+---
+
+Want me to generate the actual code for the MVP, write the App Store listing, or build a pitch deck for when you're ready to raise?
