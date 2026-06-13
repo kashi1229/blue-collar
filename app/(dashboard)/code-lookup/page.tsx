@@ -1,20 +1,21 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search, Mic, MicOff, Bookmark, BookmarkCheck,
   Copy, CheckCircle2, Clock, Sparkles,
-  ArrowRight,
+  ArrowRight, Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { useVoice } from '@/hooks/use-voice';
+import { useAI } from '@/hooks/use-ai';
 import { useAuth } from '@/hooks/use-auth';
 import { createCodeLookup, getCodeLookups } from '@/lib/database';
-import { formatDate, generateId } from '@/lib/utils';
+import { formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import type { CodeLookup } from '@/types';
 
@@ -23,29 +24,9 @@ interface CodeResult extends CodeLookup {
   confidence: 'high' | 'medium' | 'low';
 }
 
-const mockResults: Omit<CodeResult, '$id' | 'userId' | 'question' | 'saved' | 'createdAt'>[] = [
-  {
-    answer: 'According to NEC 210.11(C)(1), at least one 20-ampere branch circuit shall be provided to supply a bathroom receptacle outlet(s). Such circuits shall have no other outlets. Where the 20-ampere circuit supplies a single bathroom, outlets for other bathrooms are permitted to be supplied in accordance with 220.23.',
-    codeReference: 'NEC 210.11(C)(1)',
-    section: 'Branch Circuits Required',
-    confidence: 'high',
-  },
-  {
-    answer: 'NEC 210.52(C)(1) requires that no point along the countertop surface shall be more than 600mm (24 inches) from a receptacle outlet. This means GFCI-protected receptacles must be placed so that no point on the counter is more than 2 feet from an outlet.',
-    codeReference: 'NEC 210.52(C)(1)',
-    section: 'Receptacle Placement',
-    confidence: 'high',
-  },
-  {
-    answer: 'For a 50-ampere circuit at 240 volts, NEC Table 310.16 requires minimum 6 AWG copper or 4 AWG aluminum conductors rated at 75°C. For continuous loads, the conductor must be rated at 125% of the load.',
-    codeReference: 'NEC Table 310.16',
-    section: 'Conductor Ampacities',
-    confidence: 'high',
-  },
-];
-
 export default function CodeLookupPage() {
   const { user } = useAuth();
+  const { lookupCode } = useAI();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CodeResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -53,8 +34,9 @@ export default function CodeLookupPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const { isRecording, startRecording, stopRecording } = useVoice();
+  const { isRecording, transcript, startRecording, stopRecording, transcribeWithWhisper } = useVoice();
 
+  // ─── Load history from Appwrite ──────────────────────────
   useEffect(() => {
     async function fetchHistory() {
       if (!user?.$id) return;
@@ -75,75 +57,103 @@ export default function CodeLookupPage() {
     fetchHistory();
   }, [user?.$id]);
 
-  const handleSearch = async (searchQuery?: string) => {
+  // ─── Real AI search ──────────────────────────────────────
+  const handleSearch = useCallback(async (searchQuery?: string) => {
     const q = searchQuery || query;
     if (!q.trim()) return;
 
     setIsSearching(true);
 
-    // Simulate API call
-    await new Promise(r => setTimeout(r, 1500));
+    try {
+      // Call real AI API via useAI hook → /api/ai/code-lookup → OpenCode Zen
+      const aiResult = await lookupCode(q.trim());
 
-    const mockResult = mockResults[results.length % mockResults.length];
-    const newResult: CodeResult = {
-      ...mockResult,
-      $id: generateId(),
-      userId: user?.$id || '',
-      question: q,
-      saved: false,
-      createdAt: new Date().toISOString(),
-    };
+      const newResult: CodeResult = {
+        $id: crypto.randomUUID(),
+        userId: user?.$id || '',
+        question: q.trim(),
+        answer: aiResult.answer,
+        codeReference: aiResult.codeReference,
+        section: aiResult.section || '',
+        saved: false,
+        confidence: aiResult.confidence,
+        createdAt: new Date().toISOString(),
+      };
 
-    let finalResult = newResult;
+      let finalResult = newResult;
 
-    // Save to Appwrite
-    if (user?.$id) {
-      try {
-        const saved = await createCodeLookup({
-          userId: user.$id,
-          question: q,
-          answer: mockResult.answer,
-          codeReference: mockResult.codeReference,
-          section: mockResult.section,
-        });
-        finalResult = { ...newResult, $id: saved.$id, saved: true };
-      } catch (error) {
-        console.error('Failed to save code lookup:', error);
+      // Save to Appwrite
+      if (user?.$id) {
+        try {
+          const saved = await createCodeLookup({
+            userId: user.$id,
+            question: q.trim(),
+            answer: aiResult.answer,
+            codeReference: aiResult.codeReference,
+            section: aiResult.section || '',
+          });
+          finalResult = { ...newResult, $id: saved.$id, saved: true };
+        } catch (saveError) {
+          console.error('Failed to save code lookup:', saveError);
+        }
       }
+
+      setResults(prev => [finalResult, ...prev]);
+      setQuery('');
+      toast.success('Code reference found!');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Code lookup failed';
+      console.error('Code lookup error:', message);
+      toast.error(message);
+    } finally {
+      setIsSearching(false);
     }
+  }, [query, user, lookupCode]);
 
-    setResults(prev => [finalResult, ...prev]);
-    setIsSearching(false);
-    setQuery('');
-    toast.success('Code reference found!');
-  };
-
-  const handleVoiceSearch = async () => {
+  // ─── Voice search with real transcription ─────────────────
+  const handleVoiceSearch = useCallback(async () => {
     if (isRecording) {
       const recording = await stopRecording();
-      if (recording) {
-        setQuery('What is the code for GFCI outlets in a garage?');
-        await handleSearch('What is the code for GFCI outlets in a garage?');
+      if (!recording) return;
+
+      // Try Web Speech API transcript first
+      let finalText = transcript.trim();
+
+      // If empty, fall back to local Whisper
+      if (!finalText) {
+        finalText = await transcribeWithWhisper(recording.blob);
       }
+
+      if (!finalText) {
+        toast.error('Could not understand the audio. Please type your question instead.');
+        return;
+      }
+
+      setQuery(finalText);
+      // Auto-search with the transcribed text
+      await handleSearch(finalText);
     } else {
       await startRecording();
     }
-  };
+  }, [isRecording, transcript, startRecording, stopRecording, transcribeWithWhisper, handleSearch]);
 
-  const toggleSave = (id: string) => {
+  // ─── Bookmark toggle ──────────────────────────────────────
+  const toggleSave = useCallback((id: string) => {
     setResults(prev => prev.map(r =>
       r.$id === id ? { ...r, saved: !r.saved } : r
     ));
     toast.success('Updated bookmarks');
-  };
+  }, []);
 
-  const copyToClipboard = (text: string, id: string) => {
+  // ─── Copy to clipboard ───────────────────────────────────
+  const copyToClipboard = useCallback((text: string, id: string) => {
     navigator.clipboard.writeText(text);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
     toast.success('Copied to clipboard');
-  };
+  }, []);
 
+  // ─── Confidence badge color ───────────────────────────────
   const getConfidenceColor = (confidence: string) => {
     switch (confidence) {
       case 'high': return 'bg-green-500/10 text-green-600 dark:text-green-400';
@@ -155,6 +165,7 @@ export default function CodeLookupPage() {
 
   const savedResults = results.filter(r => r.saved);
 
+  // ─── Loading skeleton ─────────────────────────────────────
   if (isLoading) {
     return (
       <div className="space-y-6 max-w-4xl mx-auto">
@@ -198,7 +209,7 @@ export default function CodeLookupPage() {
           </Button>
           <Button onClick={() => handleSearch()} size="lg" disabled={!query.trim() || isSearching}>
             {isSearching ? (
-              <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+              <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <>
                 Search
@@ -232,7 +243,7 @@ export default function CodeLookupPage() {
       {isSearching && (
         <Card className="text-center py-12">
           <Sparkles className="h-8 w-8 text-brand-500 animate-pulse mx-auto mb-3" />
-          <p className="text-sm text-neutral-500">Searching NEC codes...</p>
+          <p className="text-sm text-neutral-500">Looking up NEC codes...</p>
         </Card>
       )}
 
