@@ -135,7 +135,7 @@ Update this file after every meaningful implementation change.
 ## Verification
 
 - `npm run build` — ✅ passes clean (24 pages generated)
-- `npm run lint` — ✅ 0 errors, 19 warnings (unused imports + React Hook Form compat)
+- `npm run lint` — ✅ 0 errors, 23 warnings (unused imports + React Hook Form compat)
 - TypeScript — ✅ no type errors
 - All routes: landing, auth (3), dashboard, estimator, code-lookup, invoices (2), parts, messages, jobs, settings, API routes (8)
 
@@ -186,3 +186,9 @@ Update this file after every meaningful implementation change.
   - Fixed sign-in redirect race: removed conflicting `useEffect` + `onSubmit` double navigation
 - **FIXED Appwrite query errors (HTTP 400):** All 6 queries using `Query.orderDesc('createdAt')` and `Query.orderAsc('sentAt')` were failing because these attributes don't exist in the Appwrite collection schemas. Changed all ordering to `Query.orderDesc('$id')` / `Query.orderAsc('$id')` (Appwrite UUID v7 is time-ordered). Removed misleading `createdAt`/`sentAt` from all `createDocument` calls (Appwrite silently ignores unknown attributes). Removed `createdAt` from `Omit` type constraints on `createJob`, `createPartLookup`, `createCodeLookup`.
 - **FIXED theme toggle not working:** Root cause was Tailwind CSS v4 using `prefers-color-scheme` media query for `dark:` variant by default, NOT the `.dark` class. Added `@custom-variant dark (&:is(.dark *));` to `globals.css` to enable class-based dark mode. Removed hardcoded `dark` class from `<html>` element in `layout.tsx` — theme provider now manages it.
+- **Implemented functional Search and Notifications:**
+  - Created `hooks/use-search.ts` — Cross-collection search across jobs, invoices, code_lookups, parts, and messages using Appwrite queries
+  - Created `components/dashboard/search-modal.tsx` — Full search modal with keyboard navigation (⌘K shortcut), grouped results by type, loading states, and click-to-navigate
+  - Created `hooks/use-notifications.ts` — Derives notifications from Appwrite data (overdue invoices, sent invoices, payments, pending quotes, new messages, completed jobs) with localStorage read-state persistence
+  - Created `components/dashboard/notification-panel.tsx` — Notification dropdown panel with unread badge, mark-as-read, mark-all-as-read, priority indicators, and relative timestamps
+  - Updated `app/(dashboard)/layout.tsx` — Integrated SearchModal and NotificationPanel into TopBar with state management and keyboard shortcut

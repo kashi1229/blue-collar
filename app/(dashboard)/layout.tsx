@@ -15,6 +15,8 @@ import { useTheme } from '@/components/theme-provider';
 import { useAuth } from '@/hooks/use-auth';
 import { isAppwriteConfigured, getAppwriteConfigError } from '@/lib/appwrite';
 import { cn } from '@/lib/utils';
+import { SearchModal } from '@/components/dashboard/search-modal';
+import { NotificationPanel, NotificationBell } from '@/components/dashboard/notification-panel';
 
 // ─── Nav Config ──────────────────────────────────────────
 
@@ -140,7 +142,17 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
 
 // ─── TopBar ──────────────────────────────────────────────
 
-function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
+function TopBar({
+  onMenuClick,
+  onSearchOpen,
+  onNotificationToggle,
+  isNotificationOpen,
+}: {
+  onMenuClick: () => void;
+  onSearchOpen: () => void;
+  onNotificationToggle: () => void;
+  isNotificationOpen: boolean;
+}) {
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
   const { user } = useAuth();
@@ -162,17 +174,20 @@ function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
           <h1 className="text-lg font-semibold text-neutral-900 dark:text-white">{pageTitle}</h1>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button className="hidden sm:flex items-center gap-2 h-9 px-3 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-500 text-sm">
+        <div className="flex items-center gap-2 relative">
+          <button
+            onClick={onSearchOpen}
+            className="hidden sm:flex items-center gap-2 h-9 px-3 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-500 text-sm hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors"
+          >
             <Search className="h-4 w-4" />
             <span>Search...</span>
             <kbd className="ml-2 text-xs bg-neutral-200 dark:bg-neutral-700 px-1.5 py-0.5 rounded">⌘K</kbd>
           </button>
 
-          <button className="relative p-2 rounded-lg text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors">
-            <Bell className="h-5 w-5" />
-            <span className="absolute top-1.5 right-1.5 h-2 w-2 bg-brand-500 rounded-full" />
-          </button>
+          <div className="relative">
+            <NotificationBell onClick={onNotificationToggle} />
+            <NotificationPanel isOpen={isNotificationOpen} onClose={onNotificationToggle} />
+          </div>
 
           <button
             onClick={toggleTheme}
@@ -228,6 +243,8 @@ export default function DashboardLayout({
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [authReady, setAuthReady] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [notificationOpen, setNotificationOpen] = useState(false);
 
   useEffect(() => {
     if (isLoading) return;
@@ -237,6 +254,18 @@ export default function DashboardLayout({
       router.replace('/sign-in');
     }
   }, [isAuthenticated, isLoading, router]);
+
+  // Keyboard shortcut for search (Cmd+K / Ctrl+K)
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   // Show loading spinner while auth is resolving
   if (!authReady) {
@@ -257,12 +286,18 @@ export default function DashboardLayout({
     <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950">
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="lg:ml-64">
-        <TopBar onMenuClick={() => setSidebarOpen(true)} />
+        <TopBar
+          onMenuClick={() => setSidebarOpen(true)}
+          onSearchOpen={() => setSearchOpen(true)}
+          onNotificationToggle={() => setNotificationOpen(prev => !prev)}
+          isNotificationOpen={notificationOpen}
+        />
         <main className="p-4 lg:p-6 pb-20 lg:pb-6">
           {children}
         </main>
       </div>
       <BottomNav />
+      <SearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>
   );
 }
