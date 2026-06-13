@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, useCallback, createElement } from 'react';
-import { getAppwriteAccount } from '@/lib/appwrite';
+import { getAppwriteAccount, isAppwriteConfigured, getAppwriteConfigError, hasActiveSession } from '@/lib/appwrite';
 import type { User } from '@/types';
 
 interface AuthContextType {
@@ -22,6 +22,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   const refreshUser = useCallback(async () => {
+    if (!isAppwriteConfigured()) {
+      console.error(getAppwriteConfigError());
+      setUser(null);
+      setIsLoading(false);
+      return;
+    }
+    if (!hasActiveSession()) {
+      setUser(null);
+      setIsLoading(false);
+      return;
+    }
     try {
       const account = getAppwriteAccount();
       const session = await account.get();
@@ -36,7 +47,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         plan: ((session.prefs as Record<string, string>)?.plan as User['plan']) || 'starter',
         createdAt: session.$createdAt,
       });
-    } catch {
+    } catch (err: unknown) {
+      const code = (err as { code?: number })?.code;
+      if (code && code !== 401) {
+        console.error('Auth session check failed:', err);
+      }
       setUser(null);
     } finally {
       setIsLoading(false);
@@ -48,12 +63,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshUser]);
 
   const login = useCallback(async (email: string, password: string) => {
+    if (!isAppwriteConfigured()) {
+      throw new Error(getAppwriteConfigError() || 'Appwrite not configured');
+    }
     const account = getAppwriteAccount();
     await account.createEmailPasswordSession(email, password);
     await refreshUser();
   }, [refreshUser]);
 
   const register = useCallback(async (email: string, password: string, name: string) => {
+    if (!isAppwriteConfigured()) {
+      throw new Error(getAppwriteConfigError() || 'Appwrite not configured');
+    }
     const account = getAppwriteAccount();
     await account.create('unique()', email, password, name);
     await account.createEmailPasswordSession(email, password);

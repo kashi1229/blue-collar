@@ -49,8 +49,9 @@ export default function OnboardingPage() {
       }
       toast.success('Welcome to Blue-Collar AI!');
       router.push('/dashboard');
-    } catch {
-      toast.error('Failed to save setup. Please try again.');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to save setup. Please try again.';
+      toast.error(message);
     }
   };
 

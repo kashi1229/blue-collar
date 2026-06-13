@@ -66,8 +66,9 @@ export default function SignUpPage() {
       await registerUser(data.email, data.password, data.name);
       toast.success('Account created! Let\'s set up your business.');
       router.push('/sign-up/onboarding');
-    } catch {
-      toast.error('Failed to create account');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to create account';
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }

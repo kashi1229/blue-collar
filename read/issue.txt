@@ -1,23 +1,10 @@
-Runtime TypeError
-
-
-
-ThemeContext.Provider is not a function
-components/theme-provider.tsx (54:23) @ ThemeProvider
-
-
-  52 |   }
-  53 |
-> 54 |   return ThemeContext.Provider({ value, children });
-     |                       ^
-  55 | }
-  56 |
-  57 | export function useTheme() {
-Call Stack
-13
-
-Show 11 ignore-listed frame(s)
-ThemeProvider
-components/theme-provider.tsx (54:23)
-RootLayout
-app\layout.tsx (35:9)
+use-auth.ts:70 
+ POST https://tor.cloud.appwrite.io/v1/account/sessions/email 401 (Unauthorized)
+(anonymous)	@	use-auth.ts:70
+(anonymous)	@	page.tsx:39
+<form>		
+SignInPage	@	page.tsx:59
+"use client"		
+Function.all	@	VM53 <anonymous>:1
+Function.all	@	VM53 <anonymous>:1
+Function.all	@	VM53 <anonymous>:1

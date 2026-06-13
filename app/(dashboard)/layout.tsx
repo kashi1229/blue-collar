@@ -14,6 +14,7 @@ import { Avatar } from '@/components/ui/avatar';
 
 import { useTheme } from '@/components/theme-provider';
 import { useAuth } from '@/hooks/use-auth';
+import { isAppwriteConfigured, getAppwriteConfigError } from '@/lib/appwrite';
 import { cn } from '@/lib/utils';
 
 const navItems = [
@@ -220,8 +221,14 @@ export default function DashboardLayout({
   }, [isAuthenticated, isLoading, router]);
 
   if (isLoading || !isAuthenticated) {
+    const configError = isAppwriteConfigured() ? null : getAppwriteConfigError();
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white dark:bg-neutral-950">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-white dark:bg-neutral-950 gap-4">
+        {configError && (
+          <div className="max-w-md text-center p-6 rounded-xl bg-amber-500/10 border border-amber-500/20">
+            <p className="text-sm text-amber-600 dark:text-amber-400 font-medium">{configError}</p>
+          </div>
+        )}
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-neutral-300 dark:border-neutral-700 border-t-brand-500" />
       </div>
     );

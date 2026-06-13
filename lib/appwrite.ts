@@ -24,25 +24,61 @@ export const appwriteConfig = {
   },
 };
 
-export function createAppwriteClient() {
-  const client = new Client();
-  client.setEndpoint(APPWRITE_ENDPOINT).setProject(APPWRITE_PROJECT_ID);
-  return client;
+function getEnvErrors(): string[] {
+  const missing: string[] = [];
+  if (!APPWRITE_PROJECT_ID) missing.push('NEXT_PUBLIC_APPWRITE_PROJECT_ID');
+  if (!appwriteConfig.databaseId) missing.push('NEXT_PUBLIC_APPWRITE_DATABASE_ID');
+  return missing;
 }
 
-export function getAppwriteAccount() {
-  const client = createAppwriteClient();
-  return new Account(client);
+export function isAppwriteConfigured(): boolean {
+  return getEnvErrors().length === 0;
 }
 
-export function getAppwriteDatabases() {
-  const client = createAppwriteClient();
-  return new Databases(client);
+export function getAppwriteConfigError(): string | null {
+  const missing = getEnvErrors();
+  if (missing.length === 0) return null;
+  return `Missing environment variables: ${missing.join(', ')}. Copy .env.example to .env.local and fill in your Appwrite credentials.`;
 }
 
-export function getAppwriteStorage() {
-  const client = createAppwriteClient();
-  return new Storage(client);
+let clientInstance: Client | null = null;
+let accountInstance: Account | null = null;
+let databasesInstance: Databases | null = null;
+let storageInstance: Storage | null = null;
+
+function getClient(): Client {
+  if (!clientInstance) {
+    clientInstance = new Client();
+    clientInstance.setEndpoint(APPWRITE_ENDPOINT).setProject(APPWRITE_PROJECT_ID);
+  }
+  return clientInstance;
+}
+
+export function getAppwriteAccount(): Account {
+  if (!accountInstance) {
+    accountInstance = new Account(getClient());
+  }
+  return accountInstance;
+}
+
+export function getAppwriteDatabases(): Databases {
+  if (!databasesInstance) {
+    databasesInstance = new Databases(getClient());
+  }
+  return databasesInstance;
+}
+
+export function getAppwriteStorage(): Storage {
+  if (!storageInstance) {
+    storageInstance = new Storage(getClient());
+  }
+  return storageInstance;
+}
+
+export function hasActiveSession(): boolean {
+  if (typeof document === 'undefined') return false;
+  const cookies = document.cookie.split(';');
+  return cookies.some(c => c.trim().startsWith(`a_session_${APPWRITE_PROJECT_ID}=`));
 }
 
 export { Query };
