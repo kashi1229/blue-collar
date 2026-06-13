@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/api-auth';
-import { transcribeAudio, isOpenAIConfigured } from '@/lib/ai';
+import { transcribeAudio, isWhisperConfigured } from '@/lib/ai';
 
 export async function POST(request: NextRequest) {
   try {
@@ -8,10 +8,14 @@ export async function POST(request: NextRequest) {
     const { user, error } = await verifyAuth(request);
     if (error || !user) return error!;
 
-    // 2. Check OpenAI config
-    if (!isOpenAIConfigured()) {
+    // 2. Check if voice transcription is available (requires OpenAI API key)
+    if (!isWhisperConfigured()) {
       return NextResponse.json(
-        { error: 'Voice transcription is not configured. Add OPENAI_API_KEY to .env.local.' },
+        {
+          error: 'Voice transcription is not configured.',
+          details: 'Add OPENAI_API_KEY to .env.local to enable voice input, or type your message instead.',
+          configured: false,
+        },
         { status: 503 }
       );
     }

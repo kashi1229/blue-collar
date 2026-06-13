@@ -12,8 +12,8 @@
 | Auth | Appwrite SDK | User authentication, sessions |
 | Database | Appwrite Cloud | User data, jobs, invoices, parts |
 | File Storage | Cloudinary | PDF storage, avatar uploads, document hosting |
-| AI - Voice | OpenAI Whisper API | Voice-to-text transcription (real) |
-| AI - Brain | OpenAI GPT-4o API | Code lookup, quote generation, parts, messages (real) |
+| AI - Voice | OpenAI Whisper API (optional) | Voice-to-text transcription (requires OPENAI_API_KEY) |
+| AI - Brain | OpenCode Zen Free Models | Code lookup, quote generation, parts, messages (deepseek-v4-flash-free) |
 | PDF | @react-pdf/renderer + Cloudinary | Quote and invoice PDF generation and hosting (real) |
 | Payments | Stripe + @stripe/stripe-js | Payment processing with webhooks (real) |
 | Forms | React Hook Form + Zod | Form validation |
@@ -117,13 +117,24 @@ types/
 All AI operations go through Next.js API routes (server-side):
 1. Client sends request to `/api/ai/*` or `/api/transcribe`
 2. API route validates auth (Appwrite session)
-3. API route calls OpenAI API with appropriate prompt
+3. API route calls OpenCode Zen API (OpenAI-compatible) with appropriate prompt
 4. Response returned to client
 5. AI prompts are carefully engineered per feature:
    - **Voice Estimator**: Transcription → structured quote with line items
    - **Code Lookup**: Question → NEC code reference + explanation
    - **Parts**: Description → part numbers + specifications
    - **Client Messages**: Context → appropriate auto-response
+
+### OpenCode Zen Free Models
+- Primary: `deepseek-v4-flash-free` (DeepSeek V4 Flash, free tier)
+- Fallback: `big-pickle` (stealth model, free tier)
+- Base URL: `https://opencode.ai/zen/v1` (OpenAI-compatible)
+- API key: `OPENCODE_API_KEY` (free at https://opencode.ai/auth)
+
+### Voice Transcription
+- Uses OpenAI Whisper API (optional — requires separate OPENAI_API_KEY)
+- If not configured, voice input is disabled but text input still works
+- OpenCode Zen does not provide audio transcription
 
 ## Invariants
 

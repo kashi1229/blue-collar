@@ -1,18 +1,47 @@
 import OpenAI from 'openai';
 
-// ─── Client ──────────────────────────────────────────────
+// ─── OpenCode Zen Client ─────────────────────────────────
+// Uses OpenCode Zen's free tier models via OpenAI-compatible API.
+// Primary: deepseek-v4-flash-free (DeepSeek V4 Flash, free tier)
+// Fallback: big-pickle, nemotron-3-super-free
 
-let openaiInstance: OpenAI | null = null;
+const ZEN_BASE_URL = 'https://opencode.ai/zen/v1';
+const ZEN_PRIMARY_MODEL = 'deepseek-v4-flash-free';
+const ZEN_FALLBACK_MODEL = 'big-pickle';
 
-export function getOpenAI(): OpenAI {
-  if (!openaiInstance) {
-    const apiKey = process.env.OPENAI_API_KEY;
+let zenInstance: OpenAI | null = null;
+
+function getZenClient(): OpenAI {
+  if (!zenInstance) {
+    const apiKey = process.env.OPENCODE_API_KEY;
     if (!apiKey) {
-      throw new Error('OPENAI_API_KEY is not set. Add it to .env.local.');
+      throw new Error(
+        'OPENCODE_API_KEY is not set. Get a free key at https://opencode.ai/auth'
+      );
     }
-    openaiInstance = new OpenAI({ apiKey });
+    zenInstance = new OpenAI({
+      apiKey,
+      baseURL: ZEN_BASE_URL,
+    });
   }
-  return openaiInstance;
+  return zenInstance;
+}
+
+// ─── Optional OpenAI Whisper (voice transcription) ────────
+// OpenCode Zen does not provide audio transcription.
+// If OPENAI_API_KEY is set, we use OpenAI Whisper for voice.
+// Otherwise, voice input is disabled (text still works).
+
+let whisperInstance: OpenAI | null = null;
+
+function getWhisper(): OpenAI | null {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey || apiKey === 'your-openai-api-key') return null;
+
+  if (!whisperInstance) {
+    whisperInstance = new OpenAI({ apiKey });
+  }
+  return whisperInstance;
 }
 
 // ─── Prompt Templates ────────────────────────────────────
@@ -121,24 +150,64 @@ You MUST respond with valid JSON in this exact format (no markdown, no code fenc
   "suggestedFollowUp": "Optional follow-up suggestion or null"
 }`;
 
+// ─── Chat Completion Helper ──────────────────────────────
+// Wraps OpenAI chat.completions.create with fallback logic.
+// If the primary model fails, retries with the fallback model.
+
+async function chatCompletion(params: {
+  messages: Array<{ role: 'system' | 'user'; content: string }>;
+  temperature?: number;
+  maxTokens?: number;
+}): Promise<string> {
+  const client = getZenClient();
+
+  const baseParams = {
+    messages: params.messages,
+    temperature: params.temperature ?? 0.3,
+    max_tokens: params.maxTokens ?? 2000,
+  };
+
+  try {
+    const completion = await client.chat.completions.create({
+      ...baseParams,
+      model: ZEN_PRIMARY_MODEL,
+    });
+
+    const content = completion.choices[0]?.message?.content;
+    if (!content) throw new Error('Empty response from primary model');
+    return content;
+  } catch (primaryErr: unknown) {
+    // If primary model fails, try fallback
+    const errMsg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
+    console.warn(`Primary model (${ZEN_PRIMARY_MODEL}) failed: ${errMsg}. Trying fallback...`);
+
+    try {
+      const completion = await client.chat.completions.create({
+        ...baseParams,
+        model: ZEN_FALLBACK_MODEL,
+      });
+
+      const content = completion.choices[0]?.message?.content;
+      if (!content) throw new Error('Empty response from fallback model');
+      return content;
+    } catch (fallbackErr) {
+      console.error(`Fallback model (${ZEN_FALLBACK_MODEL}) also failed:`, fallbackErr);
+      throw primaryErr; // Throw the original error
+    }
+  }
+}
+
 // ─── API Functions ───────────────────────────────────────
 
 export async function generateQuote(transcription: string) {
-  const openai = getOpenAI();
-
-  const completion = await openai.chat.completions.create({
-    model: 'gpt-4o',
+  const content = await chatCompletion({
     messages: [
       { role: 'system', content: QUOTE_SYSTEM_PROMPT },
       { role: 'user', content: transcription },
     ],
-    response_format: { type: 'json_object' },
     temperature: 0.3,
-    max_tokens: 2000,
+    maxTokens: 2000,
   });
-
-  const content = completion.choices[0]?.message?.content;
-  if (!content) throw new Error('No response from AI');
 
   return JSON.parse(content) as {
     title: string;
@@ -150,21 +219,14 @@ export async function generateQuote(transcription: string) {
 }
 
 export async function lookupCode(question: string) {
-  const openai = getOpenAI();
-
-  const completion = await openai.chat.completions.create({
-    model: 'gpt-4o',
+  const content = await chatCompletion({
     messages: [
       { role: 'system', content: CODE_LOOKUP_SYSTEM_PROMPT },
       { role: 'user', content: question },
     ],
-    response_format: { type: 'json_object' },
     temperature: 0.1,
-    max_tokens: 1500,
+    maxTokens: 1500,
   });
-
-  const content = completion.choices[0]?.message?.content;
-  if (!content) throw new Error('No response from AI');
 
   return JSON.parse(content) as {
     answer: string;
@@ -175,21 +237,14 @@ export async function lookupCode(question: string) {
 }
 
 export async function lookupParts(description: string) {
-  const openai = getOpenAI();
-
-  const completion = await openai.chat.completions.create({
-    model: 'gpt-4o',
+  const content = await chatCompletion({
     messages: [
       { role: 'system', content: PARTS_SYSTEM_PROMPT },
       { role: 'user', content: description },
     ],
-    response_format: { type: 'json_object' },
     temperature: 0.2,
-    max_tokens: 2000,
+    maxTokens: 2000,
   });
-
-  const content = completion.choices[0]?.message?.content;
-  if (!content) throw new Error('No response from AI');
 
   return JSON.parse(content) as {
     parts: Array<{
@@ -207,8 +262,6 @@ export async function generateMessageResponse(
   message: string,
   context?: { clientName?: string; jobTitle?: string; recentMessages?: string[] }
 ) {
-  const openai = getOpenAI();
-
   let userPrompt = `Client message: "${message}"`;
   if (context) {
     const parts: string[] = [];
@@ -220,19 +273,14 @@ export async function generateMessageResponse(
     if (parts.length) userPrompt += `\n\nContext:\n${parts.join('\n')}`;
   }
 
-  const completion = await openai.chat.completions.create({
-    model: 'gpt-4o',
+  const content = await chatCompletion({
     messages: [
       { role: 'system', content: MESSAGE_SYSTEM_PROMPT },
       { role: 'user', content: userPrompt },
     ],
-    response_format: { type: 'json_object' },
     temperature: 0.4,
-    max_tokens: 500,
+    maxTokens: 500,
   });
-
-  const content = completion.choices[0]?.message?.content;
-  if (!content) throw new Error('No response from AI');
 
   return JSON.parse(content) as {
     response: string;
@@ -241,11 +289,20 @@ export async function generateMessageResponse(
   };
 }
 
+// ─── Voice Transcription (OpenAI Whisper — optional) ──────
+
 export async function transcribeAudio(audioFile: File): Promise<{ text: string; duration: number }> {
-  const openai = getOpenAI();
+  const whisper = getWhisper();
+  if (!whisper) {
+    throw new Error(
+      'Voice transcription requires an OpenAI API key. ' +
+      'Add OPENAI_API_KEY to .env.local, or type your message instead. ' +
+      'Get a key at https://platform.openai.com/api-keys'
+    );
+  }
 
   const startTime = Date.now();
-  const transcription = await openai.audio.transcriptions.create({
+  const transcription = await whisper.audio.transcriptions.create({
     file: audioFile,
     model: 'whisper-1',
     language: 'en',
@@ -260,8 +317,22 @@ export async function transcribeAudio(audioFile: File): Promise<{ text: string; 
   };
 }
 
-// ─── Env Check ───────────────────────────────────────────
+// ─── Env Checks ──────────────────────────────────────────
 
-export function isOpenAIConfigured(): boolean {
+export function isOpenCodeConfigured(): boolean {
+  return !!process.env.OPENCODE_API_KEY && process.env.OPENCODE_API_KEY !== 'your-opencode-api-key';
+}
+
+export function isWhisperConfigured(): boolean {
   return !!process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY !== 'your-openai-api-key';
+}
+
+/** @deprecated Use isOpenCodeConfigured() instead */
+export function isOpenAIConfigured(): boolean {
+  return isOpenCodeConfigured();
+}
+
+/** @deprecated Use isOpenCodeConfigured() instead */
+export function isDeepSeekConfigured(): boolean {
+  return isOpenCodeConfigured();
 }

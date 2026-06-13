@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- Phase 6: Real API Integrations Complete ✅
+- Phase 7: OpenCode Zen Free Models Integration ✅
 
 ## Current Goal
 
-- All 13 units implemented, Appwrite auth + data wired, real OpenAI/Stripe/Cloudinary wired, build passes, lint clean
+- All 13 units implemented, Appwrite auth + data wired, OpenCode Zen free AI, Stripe, Cloudinary, build passes, lint clean
 
 ## Completed
 
@@ -174,6 +174,38 @@ Update this file after every meaningful implementation change.
 - PDF: auth required, items validation, Cloudinary fallback to base64
 - All routes: proper HTTP methods (GET returns 405), structured error responses, logging
 
+## Phase 7: OpenCode Zen Free Models Integration ✓
+
+### AI Model — OpenCode Zen
+- **Integrated OpenCode Zen free tier** for all AI operations
+  - Primary model: `deepseek-v4-flash-free` (DeepSeek V4 Flash, 284B params)
+  - Fallback model: `big-pickle` (stealth model, free tier)
+  - Base URL: `https://opencode.ai/zen/v1` (OpenAI-compatible API)
+  - Cost: Free (input and output)
+- Updated `lib/ai.ts`:
+  - `getZenClient()` — Singleton OpenAI SDK client pointing to OpenCode Zen
+  - `chatCompletion()` — Wrapper with automatic fallback (primary → fallback model)
+  - All 4 chat functions use Zen free models
+  - `transcribeAudio()` — Kept as optional OpenAI Whisper (Zen has no audio API)
+  - `isOpenCodeConfigured()` — Checks for OPENCODE_API_KEY
+  - `isWhisperConfigured()` — Checks for OPENAI_API_KEY (optional)
+- Updated all 5 API routes:
+  - `app/api/ai/quote/route.ts` — Uses `isOpenCodeConfigured()`
+  - `app/api/ai/code-lookup/route.ts` — Uses `isOpenCodeConfigured()`
+  - `app/api/ai/parts/route.ts` — Uses `isOpenCodeConfigured()`
+  - `app/api/ai/message/route.ts` — Uses `isOpenCodeConfigured()`
+  - `app/api/transcribe/route.ts` — Uses `isWhisperConfigured()` (voice optional)
+- Updated `.env.local` and `.env.example`:
+  - Added `OPENCODE_API_KEY` (primary AI key, free)
+  - Made `OPENAI_API_KEY` optional (voice transcription only)
+- Updated `context/architecture.md` — Reflects OpenCode Zen as primary AI
+
+### Voice Transcription (Optional)
+- OpenCode Zen does not provide audio transcription API
+- OpenAI Whisper retained as optional service for voice input
+- If OPENAI_API_KEY is not set, voice button shows helpful message to type instead
+- Text input always works regardless of API keys
+
 ## Verification
 
 - `npm run build` — ✅ passes clean (24 pages generated)
@@ -194,7 +226,8 @@ Update this file after every meaningful implementation change.
 
 - Next.js 16 App Router with Tailwind CSS 4
 - Appwrite Cloud for auth + database + storage
-- OpenAI API for voice transcription and AI features
+- OpenCode Zen free models for AI (deepseek-v4-flash-free, big-pickle)
+- OpenAI Whisper API for voice transcription (optional)
 - Framer Motion for animations
 - Mobile-first responsive design
 - Dark mode as default

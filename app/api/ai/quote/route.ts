@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/api-auth';
-import { generateQuote, isOpenAIConfigured } from '@/lib/ai';
+import { generateQuote, isOpenCodeConfigured } from '@/lib/ai';
 
 export async function POST(request: NextRequest) {
   try {
@@ -8,10 +8,10 @@ export async function POST(request: NextRequest) {
     const { user, error } = await verifyAuth(request);
     if (error || !user) return error!;
 
-    // 2. Check OpenAI config
-    if (!isOpenAIConfigured()) {
+    // 2. Check OpenCode Zen config
+    if (!isOpenCodeConfigured()) {
       return NextResponse.json(
-        { error: 'AI features are not configured. Add OPENAI_API_KEY to .env.local.' },
+        { error: 'AI features are not configured. Add OPENCODE_API_KEY to .env.local.' },
         { status: 503 }
       );
     }
