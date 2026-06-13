@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -31,9 +31,15 @@ type SignUpFormData = z.infer<typeof signUpSchema>;
 
 export default function SignUpPage() {
   const router = useRouter();
-  const { register: registerUser } = useAuth();
+  const { register: registerUser, isAuthenticated, isLoading } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingForm, setIsLoadingForm] = useState(false);
+
+  useEffect(() => {
+    if (!isLoading && isAuthenticated) {
+      router.replace('/dashboard');
+    }
+  }, [isAuthenticated, isLoading, router]);
 
   const {
     register,
@@ -61,7 +67,7 @@ export default function SignUpPage() {
   const strengthColors = ['', 'bg-red-500', 'bg-orange-500', 'bg-yellow-500', 'bg-green-500'];
 
   const onSubmit = async (data: SignUpFormData) => {
-    setIsLoading(true);
+    setIsLoadingForm(true);
     try {
       await registerUser(data.email, data.password, data.name);
       toast.success('Account created! Let\'s set up your business.');
@@ -70,7 +76,7 @@ export default function SignUpPage() {
       const message = err instanceof Error ? err.message : 'Failed to create account';
       toast.error(message);
     } finally {
-      setIsLoading(false);
+      setIsLoadingForm(false);
     }
   };
 
@@ -162,7 +168,7 @@ export default function SignUpPage() {
           <p className="text-sm text-error-500">{errors.agreeToTerms.message}</p>
         )}
 
-        <Button type="submit" className="w-full" size="lg" isLoading={isLoading}>
+        <Button type="submit" className="w-full" size="lg" isLoading={isLoadingForm || isLoading}>
           Create Account
         </Button>
       </form>

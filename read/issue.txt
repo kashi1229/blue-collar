@@ -1,16 +1,7 @@
-use-auth.ts:71 
- POST https://tor.cloud.appwrite.io/v1/account/sessions/email 401 (Unauthorized)
-(anonymous)	@	use-auth.ts:71
-(anonymous)	@	page.tsx:39
-<form>		
-SignInPage	@	page.tsx:59
-"use client"		
-Function.all	@	VM210 <anonymous>:1
-Function.all	@	VM210 <anonymous>:1
-Function.all	@	VM210 <anonymous>:1
+use-auth.ts:74  POST https://tor.cloud.appwrite.io/v1/account/sessions/email 429 (Too Many Requests)
 
 
 ### note:
 I got this error in popup notification:
 
-Creation of a session is prohibited when a session is active.
+A session already exists. Please sign out first, then try again.

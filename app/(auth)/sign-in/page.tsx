@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -21,9 +21,15 @@ type SignInFormData = z.infer<typeof signInSchema>;
 
 export default function SignInPage() {
   const router = useRouter();
-  const { login } = useAuth();
+  const { login, isAuthenticated, isLoading } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingForm, setIsLoadingForm] = useState(false);
+
+  useEffect(() => {
+    if (!isLoading && isAuthenticated) {
+      router.replace('/dashboard');
+    }
+  }, [isAuthenticated, isLoading, router]);
 
   const {
     register,
@@ -34,7 +40,7 @@ export default function SignInPage() {
   });
 
   const onSubmit = async (data: SignInFormData) => {
-    setIsLoading(true);
+    setIsLoadingForm(true);
     try {
       await login(data.email, data.password);
       toast.success('Welcome back!');
@@ -43,7 +49,7 @@ export default function SignInPage() {
       const message = err instanceof Error ? err.message : 'Invalid email or password';
       toast.error(message);
     } finally {
-      setIsLoading(false);
+      setIsLoadingForm(false);
     }
   };
 
@@ -97,7 +103,7 @@ export default function SignInPage() {
           </a>
         </div>
 
-        <Button type="submit" className="w-full" size="lg" isLoading={isLoading}>
+        <Button type="submit" className="w-full" size="lg" isLoading={isLoadingForm || isLoading}>
           Sign In
         </Button>
       </form>

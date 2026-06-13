@@ -68,6 +68,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     try {
       const account = getAppwriteAccount();
+      if (hasActiveSession()) {
+        await account.deleteSession('current');
+      }
       await account.createEmailPasswordSession(email, password);
       await refreshUser();
     } catch (err: unknown) {
@@ -81,6 +84,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     try {
       const account = getAppwriteAccount();
+      if (hasActiveSession()) {
+        await account.deleteSession('current');
+      }
       await account.create('unique()', email, password, name);
       await account.createEmailPasswordSession(email, password);
       await refreshUser();

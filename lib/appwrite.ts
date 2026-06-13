@@ -55,6 +55,9 @@ export function getAppwriteErrorMessage(err: unknown): string {
   if (code === 401 && type === 'general_unauthorized_scope') {
     return 'Authentication method not enabled. Please enable Email/Password sign-in in your Appwrite project under Auth > Providers.';
   }
+  if (code === 401 && (type === 'user_unauthorized' || message?.includes('prohibited when a session is active'))) {
+    return 'A session already exists. Please sign out first, then try again.';
+  }
   if (code === 404 && type === 'user_not_found') {
     return 'No account found with this email. Please sign up first.';
   }
