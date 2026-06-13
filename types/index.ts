@@ -7,7 +7,7 @@ export interface User {
   serviceArea: string;
   phone: string;
   plan: 'starter' | 'pro' | 'business';
-  createdAt: string;
+  createdAt?: string;
 }
 
 export interface Job {
@@ -22,7 +22,7 @@ export interface Job {
   address: string;
   quoteAmount: number;
   invoiceAmount: number;
-  createdAt: string;
+  createdAt?: string;
   completedAt?: string;
 }
 
@@ -46,7 +46,7 @@ export interface Quote {
   pdfUrl?: string;
   status: 'draft' | 'sent' | 'accepted' | 'declined';
   notes?: string;
-  createdAt: string;
+  createdAt?: string;
 }
 
 export interface Invoice {
@@ -63,7 +63,7 @@ export interface Invoice {
   status: 'draft' | 'sent' | 'paid' | 'overdue' | 'void';
   dueDate: string;
   notes?: string;
-  createdAt: string;
+  createdAt?: string;
   paidAt?: string;
 }
 
@@ -77,7 +77,7 @@ export interface PartLookup {
   price: number;
   availability: 'in_stock' | 'limited' | 'out_of_stock' | 'unknown';
   url?: string;
-  createdAt: string;
+  createdAt?: string;
 }
 
 export interface CodeLookup {
@@ -87,7 +87,7 @@ export interface CodeLookup {
   answer: string;
   codeReference: string;
   section?: string;
-  createdAt: string;
+  createdAt?: string;
 }
 
 export interface ClientMessage {
@@ -99,7 +99,7 @@ export interface ClientMessage {
   direction: 'inbound' | 'outbound';
   content: string;
   aiGenerated: boolean;
-  sentAt: string;
+  sentAt?: string;
 }
 
 export interface VoiceRecording {

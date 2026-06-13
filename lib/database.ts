@@ -15,11 +15,10 @@ import type {
 } from '@/types';
 
 const databases = () => getAppwriteDatabases();
-type AppwriteDoc = Record<string, unknown> & { $id: string };
 
 // ─── Users ───────────────────────────────────────────────
 
-export async function createUser(data: Omit<User, '$id' | 'createdAt'>) {
+export async function createUser(data: Omit<User, '$id'>) {
   return databases().createDocument(
     appwriteConfig.databaseId,
     appwriteConfig.collections.users,
@@ -47,7 +46,7 @@ export async function updateUser(userId: string, data: Partial<User>) {
 
 // ─── Jobs ────────────────────────────────────────────────
 
-export async function createJob(data: Omit<Job, '$id' | 'createdAt'>) {
+export async function createJob(data: Omit<Job, '$id'>) {
   return databases().createDocument(
     appwriteConfig.databaseId,
     appwriteConfig.collections.jobs,
@@ -63,7 +62,7 @@ export async function getJobs(
   return databases().listDocuments(
     appwriteConfig.databaseId,
     appwriteConfig.collections.jobs,
-    [Query.equal('userId', userId), Query.orderDesc('createdAt'), ...queries]
+    [Query.equal('userId', userId), Query.orderDesc('$id'), ...queries]
   );
 }
 
@@ -110,7 +109,7 @@ export async function createQuote(data: {
     appwriteConfig.databaseId,
     appwriteConfig.collections.quotes,
     'unique()',
-    { ...data, createdAt: new Date().toISOString() }
+    data
   );
 }
 
@@ -118,7 +117,7 @@ export async function getQuotes(jobId: string) {
   return databases().listDocuments(
     appwriteConfig.databaseId,
     appwriteConfig.collections.quotes,
-    [Query.equal('jobId', jobId), Query.orderDesc('createdAt')]
+    [Query.equal('jobId', jobId), Query.orderDesc('$id')]
   );
 }
 
@@ -162,7 +161,7 @@ export async function createInvoice(data: {
     appwriteConfig.databaseId,
     appwriteConfig.collections.invoices,
     'unique()',
-    { ...data, createdAt: new Date().toISOString() }
+    data
   );
 }
 
@@ -170,7 +169,7 @@ export async function getInvoices(userId: string) {
   return databases().listDocuments(
     appwriteConfig.databaseId,
     appwriteConfig.collections.invoices,
-    [Query.equal('userId', userId), Query.orderDesc('createdAt')]
+    [Query.equal('userId', userId), Query.orderDesc('$id')]
   );
 }
 
@@ -193,12 +192,12 @@ export async function updateInvoice(invoiceId: string, data: Partial<Invoice>) {
 
 // ─── Parts ───────────────────────────────────────────────
 
-export async function createPartLookup(data: Omit<PartLookup, '$id' | 'createdAt'>) {
+export async function createPartLookup(data: Omit<PartLookup, '$id'>) {
   return databases().createDocument(
     appwriteConfig.databaseId,
     appwriteConfig.collections.parts,
     'unique()',
-    { ...data, createdAt: new Date().toISOString() }
+    data
   );
 }
 
@@ -206,18 +205,18 @@ export async function getPartLookups(userId: string) {
   return databases().listDocuments(
     appwriteConfig.databaseId,
     appwriteConfig.collections.parts,
-    [Query.equal('userId', userId), Query.orderDesc('createdAt')]
+    [Query.equal('userId', userId), Query.orderDesc('$id')]
   );
 }
 
 // ─── Code Lookups ────────────────────────────────────────
 
-export async function createCodeLookup(data: Omit<CodeLookup, '$id' | 'createdAt'>) {
+export async function createCodeLookup(data: Omit<CodeLookup, '$id'>) {
   return databases().createDocument(
     appwriteConfig.databaseId,
     appwriteConfig.collections.codeLookups,
     'unique()',
-    { ...data, createdAt: new Date().toISOString() }
+    data
   );
 }
 
@@ -225,7 +224,7 @@ export async function getCodeLookups(userId: string) {
   return databases().listDocuments(
     appwriteConfig.databaseId,
     appwriteConfig.collections.codeLookups,
-    [Query.equal('userId', userId), Query.orderDesc('createdAt')]
+    [Query.equal('userId', userId), Query.orderDesc('$id')]
   );
 }
 
@@ -236,12 +235,12 @@ export async function createMessage(data: Omit<ClientMessage, '$id' | 'sentAt'>)
     appwriteConfig.databaseId,
     appwriteConfig.collections.messages,
     'unique()',
-    { ...data, sentAt: new Date().toISOString() }
+    data
   );
 }
 
 export async function getMessages(userId: string, jobFilters?: string[]) {
-  const queries = [Query.equal('userId', userId), Query.orderAsc('sentAt')];
+  const queries = [Query.equal('userId', userId), Query.orderAsc('$id')];
   if (jobFilters?.length) {
     queries.push(Query.equal('jobId', jobFilters[0]));
   }

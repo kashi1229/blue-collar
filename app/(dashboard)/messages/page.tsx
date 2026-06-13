@@ -56,14 +56,14 @@ export default function MessagesPage() {
     const existing = acc.find(c => c.phone === msg.clientPhone);
     if (existing) {
       existing.lastMessage = msg.content;
-      existing.time = msg.sentAt;
+      existing.time = msg.sentAt ?? '';
       if (msg.direction === 'inbound') existing.unread++;
     } else {
       acc.push({
         phone: msg.clientPhone,
         name: msg.clientName || msg.clientPhone,
         lastMessage: msg.content,
-        time: msg.sentAt,
+        time: msg.sentAt ?? '',
         unread: msg.direction === 'inbound' ? 1 : 0,
       });
     }
@@ -215,7 +215,7 @@ export default function MessagesPage() {
                       msg.direction === 'outbound' ? 'text-brand-100 justify-end' : 'text-neutral-400'
                     )}>
                       {msg.aiGenerated && <Sparkles className="h-2.5 w-2.5" />}
-                      <span>{new Date(msg.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                      <span>{msg.sentAt ? new Date(msg.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</span>
                     </div>
                   </div>
                 </div>

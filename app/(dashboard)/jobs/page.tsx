@@ -141,7 +141,7 @@ export default function JobsPage() {
                 </div>
                 <div className="text-right">
                   <span className="text-lg font-bold text-neutral-900 dark:text-white">{formatCurrency(job.quoteAmount)}</span>
-                  <p className="text-xs text-neutral-400">{formatDate(job.createdAt)}</p>
+                  <p className="text-xs text-neutral-400">{job.createdAt ? formatDate(job.createdAt) : ''}</p>
                 </div>
               </div>
             </Card>
@@ -163,7 +163,7 @@ export default function JobsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="font-semibold text-neutral-900 dark:text-white">{selectedJob.title}</h3>
-                <p className="text-sm text-neutral-500">Created {formatDate(selectedJob.createdAt)}</p>
+                <p className="text-sm text-neutral-500">Created {selectedJob.createdAt ? formatDate(selectedJob.createdAt) : ''}</p>
               </div>
               <Badge className={getStatusColor(selectedJob.status)}>{getStatusLabel(selectedJob.status)}</Badge>
             </div>

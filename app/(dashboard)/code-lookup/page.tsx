@@ -276,7 +276,7 @@ export default function CodeLookupPage() {
 
               <p className="text-xs text-neutral-400 mb-2 flex items-center gap-1">
                 <Clock className="h-3 w-3" />
-                {formatDate(result.createdAt)}
+                {result.createdAt ? formatDate(result.createdAt) : ''}
               </p>
 
               <h3 className="text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-2">

@@ -158,7 +158,7 @@ export default function InvoicesPage() {
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-medium text-neutral-900 dark:text-white text-sm">INV-{invoice.createdAt.slice(0, 10).replace(/-/g, '')}</span>
+                      <span className="font-medium text-neutral-900 dark:text-white text-sm">INV-{(invoice.createdAt ?? invoice.$id).slice(0, 10).replace(/-/g, '')}</span>
                       <Badge className={getStatusColor(invoice.status)}>
                         {getStatusLabel(invoice.status)}
                       </Badge>
@@ -200,7 +200,7 @@ export default function InvoicesPage() {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="font-semibold text-neutral-900 dark:text-white">INV-{selectedInvoice.createdAt.slice(0, 10).replace(/-/g, '')}</h3>
+                <h3 className="font-semibold text-neutral-900 dark:text-white">INV-{(selectedInvoice.createdAt ?? selectedInvoice.$id).slice(0, 10).replace(/-/g, '')}</h3>
               </div>
               <Badge className={getStatusColor(selectedInvoice.status)}>
                 {getStatusLabel(selectedInvoice.status)}
@@ -225,7 +225,7 @@ export default function InvoicesPage() {
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
                 <span className="text-neutral-500">Created:</span>
-                <span className="ml-2 text-neutral-900 dark:text-white">{formatDate(selectedInvoice.createdAt)}</span>
+                <span className="ml-2 text-neutral-900 dark:text-white">{selectedInvoice.createdAt ? formatDate(selectedInvoice.createdAt) : ''}</span>
               </div>
               <div>
                 <span className="text-neutral-500">Due:</span>

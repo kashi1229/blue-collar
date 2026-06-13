@@ -55,7 +55,7 @@ export default function DashboardPage() {
   const activeJobs = jobs.filter(j => j.status === 'in_progress').length;
 
   const recentJobs = [...jobs]
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .sort((a, b) => (b.createdAt ?? b.$id).localeCompare(a.createdAt ?? a.$id))
     .slice(0, 5);
 
   if (isLoading) {

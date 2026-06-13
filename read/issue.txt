@@ -1,7 +1,16 @@
-use-auth.ts:74  POST https://tor.cloud.appwrite.io/v1/account/sessions/email 429 (Too Many Requests)
+Issue no 1:
+Console AppwriteException
 
 
-### note:
-I got this error in popup notification:
 
-A session already exists. Please sign out first, then try again.
+Invalid query: Attribute not found in schema: createdAt
+Call Stack
+3
+
+Show 2 ignore-listed frame(s)
+Generator.next
+<anonymous>
+
+
+### issue no 2:
+tor.cloud.appwrite.io/v1/databases/6a2cbe5c002898d3f961/collections/jobs/documents?queries%5B0%5D=%7B%22method%22%3A%22equal%22%2C%22attribute%22%3A%22userId%22%2C%22values%22%3A%5B%226a2cdf1091f33c82aae1%22%5D%7D&queries%5B1%5D=%7B%22method%22%3A%22orderDesc%22%2C%22attribute%22%3A%22createdAt%22%7D:1  Failed to load resource: the server responded with a status of 400 ()

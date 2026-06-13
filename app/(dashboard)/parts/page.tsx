@@ -178,7 +178,7 @@ export default function PartsPage() {
                 <p className="text-xs text-neutral-400">{part.description}</p>
                 <div className="flex items-center gap-3 mt-2 text-xs text-neutral-500">
                   <span className="flex items-center gap-1"><MapPin className="h-3 w-3" />{part.supplier}</span>
-                  <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{formatDate(part.createdAt)}</span>
+                  <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{part.createdAt ? formatDate(part.createdAt) : ''}</span>
                 </div>
               </div>
               <div className="text-right">

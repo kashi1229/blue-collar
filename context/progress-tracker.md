@@ -135,7 +135,7 @@ Update this file after every meaningful implementation change.
 ## Verification
 
 - `npm run build` — ✅ passes clean (24 pages generated)
-- `npm run lint` — ✅ 0 errors, 42 warnings (unused imports + React Hook Form compat)
+- `npm run lint` — ✅ 0 errors, 19 warnings (unused imports + React Hook Form compat)
 - TypeScript — ✅ no type errors
 - All routes: landing, auth (3), dashboard, estimator, code-lookup, invoices (2), parts, messages, jobs, settings, API routes (8)
 
@@ -181,3 +181,7 @@ Update this file after every meaningful implementation change.
   - Auth pages: Clean redirect handling — `useEffect` redirects if already authenticated, `onSubmit` calls `router.push('/dashboard')` after success, `isSubmitting` flag prevents double-submits
   - Dashboard layout: `authReady` state flag — only renders children after auth check completes AND user is authenticated. Redirect to `/sign-in` only fires when auth check is done and user is NOT authenticated. Prevents spinner/re-render race condition.
   - Providers: Clean `ConfigCheck` banner + `AuthProvider` + `ThemeProvider` + `Toaster`
+  - Fixed stale session cookie: `logout()` now calls `clearSessionCookieFallback()` to remove `a_session_{projectId}` from localStorage
+  - Fixed dashboard auth guard race condition: replaced `isLoading || !isAuthenticated` with `authReady` state flag — only renders children after auth check completes AND user is authenticated
+  - Fixed sign-in redirect race: removed conflicting `useEffect` + `onSubmit` double navigation
+- **FIXED Appwrite query errors (HTTP 400):** All 6 queries using `Query.orderDesc('createdAt')` and `Query.orderAsc('sentAt')` were failing because these attributes don't exist in the Appwrite collection schemas. Changed all ordering to `Query.orderDesc('$id')` / `Query.orderAsc('$id')` (Appwrite UUID v7 is time-ordered). Removed misleading `createdAt`/`sentAt` from all `createDocument` calls (Appwrite silently ignores unknown attributes). Removed `createdAt` from `Omit` type constraints on `createJob`, `createPartLookup`, `createCodeLookup`.
