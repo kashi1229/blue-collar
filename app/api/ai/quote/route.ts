@@ -1,43 +1,86 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { verifyAuth } from '@/lib/api-auth';
+import { generateQuote, isOpenAIConfigured } from '@/lib/ai';
 
 export async function POST(request: NextRequest) {
   try {
-    const { transcription } = await request.json();
+    // 1. Verify authentication
+    const { user, error } = await verifyAuth(request);
+    if (error || !user) return error!;
 
-    if (!transcription) {
-      return NextResponse.json({ error: 'No transcription provided' }, { status: 400 });
+    // 2. Check OpenAI config
+    if (!isOpenAIConfigured()) {
+      return NextResponse.json(
+        { error: 'AI features are not configured. Add OPENAI_API_KEY to .env.local.' },
+        { status: 503 }
+      );
     }
 
-    // In production, call OpenAI GPT with structured prompt
-    // const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-    // const completion = await openai.chat.completions.create({
-    //   model: 'gpt-4',
-    //   messages: [
-    //     { role: 'system', content: quoteGenerationPrompt },
-    //     { role: 'user', content: transcription },
-    //   ],
-    //   response_format: { type: 'json_object' },
-    // });
+    // 3. Parse and validate request body
+    const body = await request.json();
+    const { transcription } = body;
 
-    await new Promise(r => setTimeout(r, 1500));
+    if (!transcription || typeof transcription !== 'string') {
+      return NextResponse.json(
+        { error: 'No transcription provided' },
+        { status: 400 }
+      );
+    }
+
+    if (transcription.trim().length < 10) {
+      return NextResponse.json(
+        { error: 'Transcription is too short. Please provide more detail about the job.' },
+        { status: 400 }
+      );
+    }
+
+    if (transcription.length > 5000) {
+      return NextResponse.json(
+        { error: 'Transcription is too long. Maximum 5000 characters.' },
+        { status: 400 }
+      );
+    }
+
+    // 4. Generate quote with AI
+    const result = await generateQuote(transcription.trim());
+
+    // 5. Validate AI response structure
+    if (!result.title || !Array.isArray(result.items) || result.items.length === 0) {
+      console.error('Invalid AI quote response:', result);
+      return NextResponse.json(
+        { error: 'AI returned an invalid response. Please try again.' },
+        { status: 500 }
+      );
+    }
+
+    // 6. Sanitize and validate line items
+    const sanitizedItems = result.items.map((item) => ({
+      description: String(item.description || '').slice(0, 500),
+      quantity: Math.max(1, Math.round(Number(item.quantity) || 1)),
+      unitPrice: Math.max(0, Math.round(Number(item.unitPrice) * 100) / 100),
+    }));
 
     return NextResponse.json({
       data: {
-        title: 'Panel Replacement',
-        description: 'Complete 200A panel replacement',
-        items: [
-          { description: 'Remove existing 200A panel', quantity: 1, unitPrice: 450 },
-          { description: 'Square D 200A breaker panel', quantity: 1, unitPrice: 850 },
-          { description: 'New grounding wire to water heater', quantity: 1, unitPrice: 180 },
-          { description: 'Circuit breakers (20-pack)', quantity: 1, unitPrice: 320 },
-          { description: 'Wiring, connectors, and materials', quantity: 1, unitPrice: 280 },
-          { description: 'Labor (8 hours)', quantity: 8, unitPrice: 95 },
-        ],
-        notes: 'Includes inspection and testing.',
-        estimatedDuration: '8 hours',
+        title: String(result.title).slice(0, 200),
+        description: String(result.description || '').slice(0, 1000),
+        items: sanitizedItems,
+        notes: String(result.notes || '').slice(0, 1000),
+        estimatedDuration: String(result.estimatedDuration || '').slice(0, 100),
       },
     });
-  } catch {
-    return NextResponse.json({ error: 'Quote generation failed' }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Quote generation failed';
+
+    if (message.includes('Unauthorized')) {
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    }
+
+    console.error('Quote generation error:', err);
+    return NextResponse.json({ error: message }, { status: 500 });
   }
+}
+
+export async function GET() {
+  return NextResponse.json({ error: 'Method not allowed' }, { status: 405 });
 }

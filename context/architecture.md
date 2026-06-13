@@ -12,10 +12,10 @@
 | Auth | Appwrite SDK | User authentication, sessions |
 | Database | Appwrite Cloud | User data, jobs, invoices, parts |
 | File Storage | Cloudinary | PDF storage, avatar uploads, document hosting |
-| AI - Voice | OpenAI Whisper API | Voice-to-text transcription |
-| AI - Brain | OpenAI GPT API | Code lookup, quote generation, parts |
-| PDF | @react-pdf/renderer | Quote and invoice PDF generation |
-| Payments | Stripe + @stripe/stripe-js | Payment processing |
+| AI - Voice | OpenAI Whisper API | Voice-to-text transcription (real) |
+| AI - Brain | OpenAI GPT-4o API | Code lookup, quote generation, parts, messages (real) |
+| PDF | @react-pdf/renderer + Cloudinary | Quote and invoice PDF generation and hosting (real) |
+| Payments | Stripe + @stripe/stripe-js | Payment processing with webhooks (real) |
 | Forms | React Hook Form + Zod | Form validation |
 | Notifications | React Hot Toast | User feedback |
 | Hosting | Vercel (or Railway) | Deployment |

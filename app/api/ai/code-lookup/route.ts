@@ -1,24 +1,83 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { verifyAuth } from '@/lib/api-auth';
+import { lookupCode, isOpenAIConfigured } from '@/lib/ai';
 
 export async function POST(request: NextRequest) {
   try {
-    const { question } = await request.json();
+    // 1. Verify authentication
+    const { user, error } = await verifyAuth(request);
+    if (error || !user) return error!;
 
-    if (!question) {
-      return NextResponse.json({ error: 'No question provided' }, { status: 400 });
+    // 2. Check OpenAI config
+    if (!isOpenAIConfigured()) {
+      return NextResponse.json(
+        { error: 'AI features are not configured. Add OPENAI_API_KEY to .env.local.' },
+        { status: 503 }
+      );
     }
 
-    await new Promise(r => setTimeout(r, 1000));
+    // 3. Parse and validate request body
+    const body = await request.json();
+    const { question } = body;
+
+    if (!question || typeof question !== 'string') {
+      return NextResponse.json(
+        { error: 'No question provided' },
+        { status: 400 }
+      );
+    }
+
+    if (question.trim().length < 5) {
+      return NextResponse.json(
+        { error: 'Question is too short. Please provide more detail.' },
+        { status: 400 }
+      );
+    }
+
+    if (question.length > 1000) {
+      return NextResponse.json(
+        { error: 'Question is too long. Maximum 1000 characters.' },
+        { status: 400 }
+      );
+    }
+
+    // 4. Look up code with AI
+    const result = await lookupCode(question.trim());
+
+    // 5. Validate AI response structure
+    if (!result.answer || !result.codeReference) {
+      console.error('Invalid AI code lookup response:', result);
+      return NextResponse.json(
+        { error: 'AI returned an invalid response. Please try again.' },
+        { status: 500 }
+      );
+    }
+
+    // 6. Validate confidence
+    const validConfidence = ['high', 'medium', 'low'].includes(result.confidence)
+      ? result.confidence
+      : 'medium';
 
     return NextResponse.json({
       data: {
-        answer: 'According to NEC 210.11(C)(1), at least one 20-ampere branch circuit shall be provided to supply a bathroom receptacle outlet(s). Such circuits shall have no other outlets.',
-        codeReference: 'NEC 210.11(C)(1)',
-        section: 'Branch Circuits Required',
-        confidence: 'high',
+        answer: String(result.answer).slice(0, 3000),
+        codeReference: String(result.codeReference).slice(0, 100),
+        section: String(result.section || '').slice(0, 200),
+        confidence: validConfidence,
       },
     });
-  } catch {
-    return NextResponse.json({ error: 'Code lookup failed' }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Code lookup failed';
+
+    if (message.includes('Unauthorized')) {
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    }
+
+    console.error('Code lookup error:', err);
+    return NextResponse.json({ error: message }, { status: 500 });
   }
+}
+
+export async function GET() {
+  return NextResponse.json({ error: 'Method not allowed' }, { status: 405 });
 }

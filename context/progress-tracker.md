@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- Phase 5: Real Appwrite Data Wiring Complete ✅
+- Phase 6: Real API Integrations Complete ✅
 
 ## Current Goal
 
-- All 13 units implemented, Appwrite auth + data wired, build passes, lint clean
+- All 13 units implemented, Appwrite auth + data wired, real OpenAI/Stripe/Cloudinary wired, build passes, lint clean
 
 ## Completed
 
@@ -132,18 +132,59 @@ Update this file after every meaningful implementation change.
 - Fixed React 19 readonly $id issues (spread pattern instead of mutation)
 - Fixed createInvoice signature (optional jobId, flexible fields)
 
+## Phase 6: Real API Integrations ✓
+
+### OpenAI Integration (Voice + AI)
+- Created `lib/ai.ts` — Singleton OpenAI client, env validation, 5 API functions
+  - `transcribeAudio()` — Whisper API with verbose_json output, language=en
+  - `generateQuote()` — GPT-4o with structured JSON output, temperature=0.3
+  - `lookupCode()` — GPT-4o with NEC-specific system prompt, temperature=0.1
+  - `lookupParts()` — GPT-4o with parts identification prompt, temperature=0.2
+  - `generateMessageResponse()` — GPT-4o with context-aware client messaging prompt
+- `app/api/transcribe/route.ts` — Real Whisper API with auth, file type validation, 25MB limit
+- `app/api/ai/quote/route.ts` — Real GPT quote generation with input validation (10-5000 chars), sanitized output
+- `app/api/ai/code-lookup/route.ts` — Real GPT NEC lookup with confidence validation
+- `app/api/ai/parts/route.ts` — Real GPT parts identification with availability validation
+- `app/api/ai/message/route.ts` — Real GPT message response with context (client name, job title, recent messages)
+
+### Stripe Integration (Payments)
+- Created `lib/stripe.ts` — Singleton Stripe client, 4 exported functions
+  - `createCheckoutSession()` — Creates Stripe Checkout with line items, metadata, success/cancel URLs
+  - `constructWebhookEvent()` — Verifies webhook signature with STRIPE_WEBHOOK_SECRET
+  - `createPaymentIntent()` — For advanced payment flows
+  - `findOrCreateCustomer()` — Idempotent customer creation
+- `app/api/stripe/checkout/route.ts` — Real Stripe Checkout with auth, invoice validation, ownership check, status guard (paid/void), Appwrite invoice update
+- `app/api/stripe/webhook/route.ts` — Real webhook handler with signature verification, handles: checkout.session.completed (marks paid), checkout.session.expired (resets to draft), payment_intent.payment_failed (marks overdue)
+
+### Cloudinary Integration (PDF Upload)
+- `app/api/pdf/quote/route.ts` — Generates HTML quote, converts to PDF buffer, uploads to Cloudinary with fallback to base64 data URI
+- All existing `lib/cloudinary.ts` functions already wired (uploadToCloudinary, uploadImage, uploadPDF)
+
+### Auth Verification (All API Routes)
+- Created `lib/api-auth.ts` — Server-side Appwrite session verification via cookie parsing
+  - `verifyAuth()` — Reads session cookie, creates temp client, calls account.get()
+  - `requireUserId()` — Convenience wrapper that throws on unauthorized
+- All 8 API routes now verify authentication before processing
+
+### Edge Cases Handled
+- Audio: file type validation (webm/wav/mp3/ogg/m4a), 25MB size limit
+- AI: input length validation (min/max per endpoint), JSON response validation, output sanitization
+- Stripe: invoice ownership verification, status guards (paid/void), amount calculation fallback
+- Webhook: signature verification, 200 response for all cases (prevents retries), manual reconciliation logging
+- PDF: auth required, items validation, Cloudinary fallback to base64
+- All routes: proper HTTP methods (GET returns 405), structured error responses, logging
+
 ## Verification
 
 - `npm run build` — ✅ passes clean (24 pages generated)
-- `npm run lint` — ✅ 0 errors, 23 warnings (unused imports + React Hook Form compat)
+- `npm run lint` — ✅ 0 errors, 19 warnings (unused imports + React Hook Form compat)
 - TypeScript — ✅ no type errors
 - All routes: landing, auth (3), dashboard, estimator, code-lookup, invoices (2), parts, messages, jobs, settings, API routes (8)
 
 ## Next Up
 
-- Wire real OpenAI API calls (replace mock AI responses in API routes)
-- Wire real Stripe integration (replace mock Stripe checkout)
-- Wire Cloudinary file uploads (avatars, PDFs)
+- Connect all pages to real-time Appwrite subscriptions for live updates
+- Production deployment (Vercel/Railway)
 
 ## Open Questions
 
@@ -173,7 +214,7 @@ Update this file after every meaningful implementation change.
 - Fixed "Creation of a session is prohibited when a session is active" error: `login()` and `register()` in `hooks/use-auth.ts` now check `hasActiveSession()` and delete the current session before creating a new one. Sign-in and sign-up pages redirect to `/dashboard` if the user is already authenticated (via `useEffect` + `router.replace`). Added session-active error type to `getAppwriteErrorMessage()`.
 - Fixed stale session + 429 rate-limit: `deleteSession('current')` was failing on stale cookies (server-side session already gone), propagating the error up as a wrong message. Introduced `clearStaleSession()` that wraps `deleteSession` in its own try/catch and also cleans the `cookieFallback` localStorage entry. `login()`/`register()` now call `clearStaleSession()` before creating a session, separated from the main try/catch. Added 429 rate-limit handler to `getAppwriteErrorMessage()`. Split "session active" vs "session expired" messages for better diagnostics.
 - Fixed onboarding data not showing in profile: `updateUserPrefs()` now syncs to both Appwrite Auth prefs AND the `users` database collection (creates if missing, updates if exists). `updateUserName()` also syncs name to the database. Settings page calls `refreshUser()` after save so the UI reflects changes immediately.
-- Fixed onboarding redirect: after completing onboarding, user is redirected to `/sign-in` instead of `/dashboard`.
+- Fixed theme redirect: after completing onboarding, user is redirected to `/sign-in` instead of `/dashboard`.
 - **FULL AUTH REWRITE (from zero):** Rewrote all auth logic and Appwrite integration from scratch based on context files and appwrite-schemas.md.
   - `lib/appwrite.ts`: Singleton client, env validation, comprehensive error mapper (all Appwrite error codes/types), `clearSessionCookieFallback()`, `forceCreateSession()` helper (handles stale session: try delete → clear cookie → retry)
   - `hooks/use-auth.ts`: Clean auth context with `refreshUser()` (fetches session, maps to User type, handles 401 silently), `login()` (uses `forceCreateSession`), `register()` (creates account + session), `logout()` (deletes session + clears cookieFallback), `useAuth()` hook with graceful defaults for static generation
@@ -193,3 +234,10 @@ Update this file after every meaningful implementation change.
   - Created `components/dashboard/notification-panel.tsx` — Notification dropdown panel with unread badge, mark-as-read, mark-all-as-read, priority indicators, and relative timestamps
   - Updated `app/(dashboard)/layout.tsx` — Integrated TopSearch and NotificationPanel into TopBar
   - Removed SearchModal — replaced with inline TopSearch component for cleaner UX
+- **Phase 6: Real API Integrations Complete:**
+  - Created `lib/ai.ts` — Singleton OpenAI client with 5 real API functions (transcribeAudio, generateQuote, lookupCode, lookupParts, generateMessageResponse), each with engineered system prompts, JSON response format, temperature tuning
+  - Created `lib/stripe.ts` — Singleton Stripe client with createCheckoutSession, constructWebhookEvent, createPaymentIntent, findOrCreateCustomer
+  - Created `lib/api-auth.ts` — Server-side auth verification via Appwrite session cookie parsing
+  - Rewrote all 8 API routes with real implementations, auth verification, input validation, output sanitization, and edge case handling
+  - Stripe webhook handles: checkout.session.completed, checkout.session.expired, payment_intent.payment_failed
+  - PDF route generates HTML → PDF buffer → Cloudinary upload with base64 fallback
