@@ -11,6 +11,7 @@
   "dependencies": {
     "@appwrite.io/react": "^0.1.0-rc.3",
     "@hookform/resolvers": "^5.4.0",
+    "@huggingface/transformers": "^4.2.0",
     "@react-pdf/renderer": "^4.5.1",
     "@stripe/stripe-js": "^9.8.0",
     "appwrite": "^26.0.0",

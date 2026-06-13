@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { transcribeWithLocalWhisper } from '@/hooks/use-whisper';
 import type { VoiceRecording } from '@/types';
 
 // ─── Web Speech API Types ────────────────────────────────
@@ -348,23 +349,9 @@ export function useVoice(): UseVoiceReturn {
     };
   }, []);
 
-  // Whisper fallback: send audio to /api/transcribe when Web Speech API is unavailable
+  // Local Whisper fallback: run Whisper in-browser when Web Speech API is unavailable
   const transcribeWithWhisper = useCallback(async (audioBlob: Blob): Promise<string> => {
-    const formData = new FormData();
-    formData.append('audio', audioBlob, 'recording.webm');
-
-    const response = await fetch('/api/transcribe', {
-      method: 'POST',
-      body: formData,
-    });
-
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(data.error || 'Failed to transcribe audio');
-    }
-
-    const result = await response.json();
-    return result.data.text;
+    return transcribeWithLocalWhisper(audioBlob, { model: 'small', language: 'en' });
   }, []);
 
   return {

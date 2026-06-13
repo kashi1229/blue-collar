@@ -131,12 +131,15 @@ All AI operations go through Next.js API routes (server-side):
 - Base URL: `https://opencode.ai/zen/v1` (OpenAI-compatible)
 - API key: `OPENCODE_API_KEY` (free at https://opencode.ai/auth)
 
-### Voice Transcription (Dual Path)
+### Voice Transcription (Triple Path)
 - **Primary:** Browser Web Speech API (free, client-side, no API key needed)
   - Works in Chrome, Edge, Safari
   - Real-time interim transcripts while recording
-- **Fallback:** OpenAI Whisper via `/api/transcribe` (requires OPENAI_API_KEY)
-  - Used when Web Speech API is not available (Firefox, older browsers)
+- **Fallback 1:** Local Whisper via `@huggingface/transformers` (free, in-browser, no API key)
+  - Uses ONNX Runtime Web (WASM), model: `onnx-community/whisper-small`
+  - ~500MB first download, cached in browser IndexedDB after
+  - Runs entirely in the browser — full privacy, works offline
+- **Fallback 2:** OpenAI Whisper via `/api/transcribe` (requires OPENAI_API_KEY)
   - Server-side transcription with 25MB file limit
 - OpenCode Zen does not provide audio transcription
 

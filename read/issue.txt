@@ -1,3 +1,20 @@
- GET / 200 in 1382ms (next.js: 481ms, application-code: 900ms)
- GET /sign-in 200 in 311ms (next.js: 151ms, application-code: 161ms)
-[browser] Appwrite is using localStorage for session management. Increase your security by adding a custom domain as your API endpoint. (<anonymous>)
+Console Error
+
+
+
+Not authenticated
+app/(dashboard)/estimator/page.tsx (124:17) @ handleStopRecording
+
+
+  122 |
+  123 |         if (!response.ok) {
+> 124 |           throw new Error(data.error || 'Failed to generate quote');
+      |                 ^
+  125 |         }
+  126 |
+  127 |         if (data.data?.items) {
+Call Stack
+1
+
+handleStopRecording
+app/(dashboard)/estimator/page.tsx (124:17)

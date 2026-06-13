@@ -6,6 +6,7 @@ Update this file after every meaningful implementation change.
 
 - Phase 7: OpenCode Zen Free Models Integration ✅
 - Phase 8: Polish, Cleanup & Real-Time ✅
+- Phase 9: Local Whisper Integration ✅
 
 ## Current Goal
 
@@ -201,15 +202,20 @@ Update this file after every meaningful implementation change.
   - Made `OPENAI_API_KEY` optional (voice transcription only)
 - Updated `context/architecture.md` — Reflects OpenCode Zen as primary AI
 
-### Voice Transcription (Dual Path)
+### Voice Transcription (Triple Path)
 - **Primary:** Browser Web Speech API (free, client-side, no API key needed)
   - Works in Chrome, Edge, Safari
   - Real-time interim transcripts while recording
   - Integrated into `useVoice` hook via `startSpeechRecognition()`
-- **Fallback:** OpenAI Whisper via `/api/transcribe` (requires OPENAI_API_KEY)
-  - Used when Web Speech API is not available (Firefox, older browsers)
+- **Fallback 1:** Local Whisper via `@huggingface/transformers` (free, in-browser, no API key)
+  - Uses ONNX Runtime Web (WASM) for transcription
+  - Model: `onnx-community/whisper-small` (~500MB, downloaded once then cached)
+  - Runs entirely in the browser — no server needed, full privacy
+  - Integrated via `transcribeWithLocalWhisper()` in `hooks/use-whisper.ts`
+- **Fallback 2:** OpenAI Whisper via `/api/transcribe` (requires OPENAI_API_KEY)
   - Server-side transcription with 25MB file limit
-- `useVoice` hook exposes `transcribeWithWhisper()` for fallback path
+  - Used only if both Web Speech API and local Whisper fail
+- `useVoice` hook exposes `transcribeWithWhisper()` which uses local Whisper as primary fallback
 - Estimator page automatically detects browser support and uses appropriate path
 - `useAI` hook exposes `transcribeAudio()` for client-side Whisper calls
 
@@ -314,3 +320,14 @@ Update this file after every meaningful implementation change.
   - Voice transcription: dual path — Web Speech API primary, OpenAI Whisper fallback via `/api/transcribe`
   - `useVoice` hook exposes `transcribeWithWhisper()` for server-side fallback
   - Estimator page detects browser support and uses appropriate transcription path
+- **Phase 9: Local Whisper Integration Complete:**
+  - Installed `@huggingface/transformers` (v4) for browser-side Whisper transcription
+  - Created `hooks/use-whisper.ts` — browser-side Whisper via ONNX Runtime Web (WASM)
+    - Model: `onnx-community/whisper-small` (~500MB, downloaded once, cached in browser)
+    - `transcribeWithLocalWhisper()` standalone function for use in any hook/component
+    - `useWhisper` hook with loading state and model management
+    - Converts audio blobs to 16kHz Float32Array via Web Audio API
+  - Updated `hooks/use-voice.ts` — `transcribeWithWhisper()` now uses local Whisper (in-browser) instead of `/api/transcribe`
+  - Voice transcription now has 3 paths: Web Speech API → Local Whisper → OpenAI Whisper (API)
+  - No API key needed for local Whisper — runs entirely in the browser
+  - Works offline after first model download
