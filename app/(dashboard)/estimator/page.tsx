@@ -35,17 +35,18 @@ function formatDuration(seconds: number): string {
   return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 }
 
-function AudioLevelBars({ level, isActive }: { level: number; isActive: boolean }) {
+function AudioLevelBars({ frequencyData, isActive }: { frequencyData: number[]; isActive: boolean }) {
   return (
-    <div className="flex items-end gap-1 h-12">
-      {Array.from({ length: 12 }).map((_, i) => {
-        const height = isActive ? Math.max(8, (Math.sin(Date.now() / 200 + i * 0.5) * 0.5 + 0.5) * level * 48) : 8;
+    <div className="flex items-end justify-center gap-[3px] h-16 px-4">
+      {frequencyData.map((level, i) => {
+        const height = isActive ? Math.max(4, level * 64) : 4;
+        const opacity = isActive ? 0.4 + level * 0.6 : 0.3;
         return (
           <motion.div
             key={i}
-            className="w-1.5 bg-brand-500 rounded-full"
-            animate={{ height }}
-            transition={{ duration: 0.1 }}
+            className="w-2 rounded-full bg-brand-500"
+            animate={{ height, opacity }}
+            transition={{ duration: 0.05, ease: 'easeOut' }}
           />
         );
       })}
@@ -66,7 +67,7 @@ export default function EstimatorPage() {
   const [isSaving, setIsSaving] = useState(false);
 
   const {
-    isRecording, isPaused, duration, audioLevel,
+    isRecording, isPaused, duration, frequencyData,
     transcript, interimTranscript, isSpeechSupported,
     startRecording, stopRecording, pauseRecording,
     resumeRecording, cancelRecording, transcribeWithWhisper, error,
@@ -299,7 +300,7 @@ export default function EstimatorPage() {
               )}
 
               <div className="mb-8">
-                <AudioLevelBars level={audioLevel} isActive={isRecording && !isPaused} />
+                <AudioLevelBars frequencyData={frequencyData} isActive={isRecording && !isPaused} />
               </div>
 
               <div className="text-4xl font-mono font-bold text-neutral-900 dark:text-white mb-2">

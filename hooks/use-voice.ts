@@ -56,6 +56,7 @@ interface UseVoiceReturn {
   isPaused: boolean;
   duration: number;
   audioLevel: number;
+  frequencyData: number[];
   transcript: string;
   interimTranscript: string;
   isSpeechSupported: boolean;
@@ -76,6 +77,7 @@ export function useVoice(): UseVoiceReturn {
   const [isPaused, setIsPaused] = useState(false);
   const [duration, setDuration] = useState(0);
   const [audioLevel, setAudioLevel] = useState(0);
+  const [frequencyData, setFrequencyData] = useState<number[]>(new Array(12).fill(0));
   const [error, setError] = useState<string | null>(null);
   const [mediaStream, setMediaStream] = useState<MediaStream | null>(null);
   const [transcript, setTranscript] = useState('');
@@ -100,6 +102,21 @@ export function useVoice(): UseVoiceReturn {
     analyserRef.current.getByteFrequencyData(dataArray);
     const average = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
     setAudioLevel(average / 255);
+
+    // Sample 12 evenly-spaced frequency bins for the waveform bars
+    const binCount = dataArray.length;
+    const bars: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      const startIndex = Math.floor((i / 12) * binCount);
+      const endIndex = Math.floor(((i + 1) / 12) * binCount);
+      let sum = 0;
+      for (let j = startIndex; j < endIndex; j++) {
+        sum += dataArray[j];
+      }
+      bars.push(sum / ((endIndex - startIndex) * 255));
+    }
+    setFrequencyData(bars);
+
     animationRef.current = requestAnimationFrame(updateAudioLevel);
   }, []);
 
@@ -387,6 +404,7 @@ export function useVoice(): UseVoiceReturn {
     isPaused,
     duration,
     audioLevel,
+    frequencyData,
     transcript,
     interimTranscript,
     isSpeechSupported,
