@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback } from 'react';
+import { authFetch } from '@/lib/auth-fetch';
 import type { AIQuoteResult, AICodeResult, AIPartResult, AIMessageResult } from '@/types';
 
 interface UseAIReturn {
@@ -13,7 +14,7 @@ interface UseAIReturn {
 
 export function useAI(): UseAIReturn {
   const generateQuote = useCallback(async (transcription: string): Promise<AIQuoteResult> => {
-    const response = await fetch('/api/ai/quote', {
+    const response = await authFetch('/api/ai/quote', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ transcription }),
@@ -28,7 +29,7 @@ export function useAI(): UseAIReturn {
   }, []);
 
   const lookupCode = useCallback(async (question: string): Promise<AICodeResult> => {
-    const response = await fetch('/api/ai/code-lookup', {
+    const response = await authFetch('/api/ai/code-lookup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ question }),
@@ -43,7 +44,7 @@ export function useAI(): UseAIReturn {
   }, []);
 
   const findParts = useCallback(async (description: string): Promise<AIPartResult[]> => {
-    const response = await fetch('/api/ai/parts', {
+    const response = await authFetch('/api/ai/parts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ description }),
@@ -58,7 +59,7 @@ export function useAI(): UseAIReturn {
   }, []);
 
   const generateMessageResponse = useCallback(async (message: string, context?: string): Promise<AIMessageResult> => {
-    const response = await fetch('/api/ai/message', {
+    const response = await authFetch('/api/ai/message', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message, context }),
@@ -76,7 +77,7 @@ export function useAI(): UseAIReturn {
     const formData = new FormData();
     formData.append('audio', audioBlob, 'recording.webm');
 
-    const response = await fetch('/api/transcribe', {
+    const response = await authFetch('/api/transcribe', {
       method: 'POST',
       body: formData,
     });

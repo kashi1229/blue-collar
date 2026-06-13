@@ -51,14 +51,22 @@ const QUOTE_SYSTEM_PROMPT = `You are an expert electrician's assistant that gene
 
 Given a transcription of a voice description of an electrical job, generate a structured quote with line items.
 
-Rules:
-- Each line item must have: description, quantity, unitPrice (in USD)
+CRITICAL RULES — you MUST always return at least one line item:
+- NEVER return an empty items array. Always generate at least a "Labor" line item.
+- Even if the transcription is vague or unclear, create a reasonable quote based on what you can infer.
+- If the transcription is too short to determine scope, generate a base "Electrical Service Call" quote with labor.
+- Each line item MUST have: description, quantity, unitPrice (in USD)
 - Use realistic 2024 electrical trade pricing for the US market
 - Include materials, labor, and any permits/inspection fees
 - Labor rate should be $75-$150/hour depending on complexity
 - Round all prices to 2 decimal places
 - Provide a brief title and description for the job
 - Include helpful notes about what the quote covers
+
+If the transcription is unclear, use this template:
+- Title: "Electrical Service — [best guess from context]"
+- Items: at minimum a labor line item for the estimated hours
+- Notes: mention that the quote is an estimate and may need adjustment after on-site assessment
 
 You MUST respond with valid JSON in this exact format (no markdown, no code fences):
 {

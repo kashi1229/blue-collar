@@ -22,13 +22,18 @@ export async function verifyAuth(request: NextRequest) {
     };
   }
 
-  // Read session cookie from request
+  // Read session cookie from request (standard HTTP cookie)
   const cookieHeader = request.headers.get('cookie') || '';
   const sessionMatch = cookieHeader.match(
     new RegExp(`a_session_${projectId}=([^;]+)`)
   );
 
-  if (!sessionMatch) {
+  // Also check the custom X-Appwrite-Session header (sent by authFetch)
+  const headerSession = request.headers.get('x-appwrite-session');
+
+  const sessionSecret = sessionMatch?.[1] || headerSession;
+
+  if (!sessionSecret) {
     return {
       user: null,
       error: NextResponse.json(
@@ -42,7 +47,7 @@ export async function verifyAuth(request: NextRequest) {
     const client = new Client()
       .setEndpoint(endpoint)
       .setProject(projectId)
-      .setSession(sessionMatch[1]);
+      .setSession(sessionSecret);
 
     const account = new Account(client);
     const user = await account.get();

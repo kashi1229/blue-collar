@@ -7,6 +7,8 @@ Update this file after every meaningful implementation change.
 - Phase 7: OpenCode Zen Free Models Integration ✅
 - Phase 8: Polish, Cleanup & Real-Time ✅
 - Phase 9: Local Whisper Integration ✅
+- Phase 10: Auth Fix — Session Header ✅
+- Phase 11: Quote Generation Robustness ✅
 
 ## Current Goal
 
@@ -331,3 +333,15 @@ Update this file after every meaningful implementation change.
   - Voice transcription now has 3 paths: Web Speech API → Local Whisper → OpenAI Whisper (API)
   - No API key needed for local Whisper — runs entirely in the browser
   - Works offline after first model download
+- **Phase 10: Auth Fix Complete — "Not authenticated" error on estimator:**
+  - **Root cause:** `verifyAuth()` in `lib/api-auth.ts` read session from HTTP cookies (`a_session_{projectId}`), but Appwrite SDK stores sessions in `localStorage` under `cookieFallback`. The cookie was never sent with fetch requests.
+  - **Fix:** Created `lib/auth-fetch.ts` — `authFetch()` wrapper that reads the session token from `localStorage` and sends it as `X-Appwrite-Session` header
+  - Updated `lib/api-auth.ts` — `verifyAuth()` now checks both HTTP cookie AND `X-Appwrite-Session` header
+  - Updated `app/(dashboard)/estimator/page.tsx` — uses `authFetch` instead of `fetch`
+  - Updated `hooks/use-ai.ts` — all 5 API calls now use `authFetch`
+  - All API routes that require auth now work correctly with client-side Appwrite sessions
+- **Phase 11: Quote Generation Robustness Complete:**
+  - **Problem:** Primary model returned empty response, fallback model returned `items: []` for vague transcriptions, API returned generic 500 error
+  - **Fix 1:** Updated `QUOTE_SYSTEM_PROMPT` in `lib/ai.ts` — now explicitly instructs AI to ALWAYS return at least one line item, even for vague inputs. Added fallback template for unclear transcriptions.
+  - **Fix 2:** Updated `app/api/ai/quote/route.ts` — separated "invalid structure" (500) from "empty items" (422) validation. Returns clear user-facing message with `empty: true` flag.
+  - **Fix 3:** Updated estimator page — handles 422 empty items with a helpful toast message guiding user to provide more detail (6s duration). Returns to record step instead of crashing.

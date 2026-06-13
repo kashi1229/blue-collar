@@ -15,6 +15,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { useVoice } from '@/hooks/use-voice';
 import { useAuth } from '@/hooks/use-auth';
+import { authFetch } from '@/lib/auth-fetch';
 import { createJob, createQuote } from '@/lib/database';
 import { cn, formatCurrency, generateId, calculateSubtotal, calculateTax } from '@/lib/utils';
 import toast from 'react-hot-toast';
@@ -112,7 +113,7 @@ export default function EstimatorPage() {
 
       // Send to AI for quote generation
       try {
-        const response = await fetch('/api/ai/quote', {
+        const response = await authFetch('/api/ai/quote', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ transcription: finalText }),
@@ -121,6 +122,15 @@ export default function EstimatorPage() {
         const data = await response.json();
 
         if (!response.ok) {
+          // 422 = AI couldn't determine scope from the transcription
+          if (response.status === 422 && data.empty) {
+            toast.error(
+              'Could not generate a quote. Please describe the job in more detail — include what work needs to be done, materials, and scope.',
+              { duration: 6000 }
+            );
+            setStep('record');
+            return;
+          }
           throw new Error(data.error || 'Failed to generate quote');
         }
 

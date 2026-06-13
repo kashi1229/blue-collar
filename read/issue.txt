@@ -1,20 +1,66 @@
+
+ GET /estimator 200 in 3.6s (next.js: 2.9s, application-code: 688ms)
+Primary model (deepseek-v4-flash-free) failed: Empty response from primary model. Trying fallback...
+Invalid AI quote response: {
+  title: 'Awaiting Job Description',
+  description: 'The provided input does not contain a description of an electrical job. Please provide the details of the electrical work needed for an accurate quote.',
+  items: [],
+  notes: 'To generate a proper quote, please describe the electrical job including scope, materials, quantity, and any special requirements.',
+  estimatedDuration: '0 hours'
+}
+ POST /api/ai/quote 500 in 41s (next.js: 451ms, application-code: 40s)
+[browser] Quote generation error: Error: AI returned an invalid response. Please try again.
+    at handleStopRecording (app/(dashboard)/estimator/page.tsx:125:17)
+  123 |
+  124 |         if (!response.ok) {
+> 125 |           throw new Error(data.error || 'Failed to generate quote');
+      |                 ^
+  126 |         }
+  127 |
+  128 |         if (data.data?.items) { (app/(dashboard)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 Console Error
 
 
 
-Not authenticated
-app/(dashboard)/estimator/page.tsx (124:17) @ handleStopRecording
+AI returned an invalid response. Please try again.
+app/(dashboard)/estimator/page.tsx (125:17) @ handleStopRecording
 
 
-  122 |
-  123 |         if (!response.ok) {
-> 124 |           throw new Error(data.error || 'Failed to generate quote');
+  123 |
+  124 |         if (!response.ok) {
+> 125 |           throw new Error(data.error || 'Failed to generate quote');
       |                 ^
-  125 |         }
-  126 |
-  127 |         if (data.data?.items) {
+  126 |         }
+  127 |
+  128 |         if (data.data?.items) {
 Call Stack
 1
 
 handleStopRecording
-app/(dashboard)/estimator/page.tsx (124:17)
+app/(dashboard)/estimator/page.tsx (125:17)

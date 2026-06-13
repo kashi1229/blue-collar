@@ -45,15 +45,27 @@ export async function POST(request: NextRequest) {
     const result = await generateQuote(transcription.trim());
 
     // 5. Validate AI response structure
-    if (!result.title || !Array.isArray(result.items) || result.items.length === 0) {
-      console.error('Invalid AI quote response:', result);
+    if (!result.title || !Array.isArray(result.items)) {
+      console.error('Invalid AI quote response structure:', result);
       return NextResponse.json(
         { error: 'AI returned an invalid response. Please try again.' },
         { status: 500 }
       );
     }
 
-    // 6. Sanitize and validate line items
+    // 6. Handle empty items — AI couldn't determine scope
+    if (result.items.length === 0) {
+      return NextResponse.json(
+        {
+          error: 'Could not generate a quote from that description.',
+          details: 'The transcription was too vague. Please describe the job in more detail — include what work needs to be done, materials needed, and approximate scope.',
+          empty: true,
+        },
+        { status: 422 }
+      );
+    }
+
+    // 7. Sanitize and validate line items
     const sanitizedItems = result.items.map((item) => ({
       description: String(item.description || '').slice(0, 500),
       quantity: Math.max(1, Math.round(Number(item.quantity) || 1)),
