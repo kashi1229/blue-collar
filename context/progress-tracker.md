@@ -12,7 +12,7 @@ Update this file after every meaningful implementation change.
 - Phase 12: Accurate Quotes + Review Step ✅
 - Phase 13: Speech Recognition Network Error Fix ✅
 - Phase 14: Voice Transcription 100% Robust ✅
-- Phase 15: Code Lookup Real AI Integration ✅
+- Phase 15: Code Lookup — Real AI + Edge Cases ✅
 
 ## Current Goal
 
@@ -375,3 +375,17 @@ Update this file after every meaningful implementation change.
   - **Fix 3:** Rewrote `handleVoiceSearch` — now uses Web Speech API transcript → local Whisper fallback (same as estimator). Auto-searches with transcribed text.
   - **Fix 4:** Added proper error handling — API errors show toast messages instead of silently failing
   - **Result:** Code lookup page now uses real AI for NEC code questions. Voice search transcribes actual speech. All results saved to Appwrite. Build clean, lint 0 errors.
+- **Phase 15: Code Lookup — Real AI + Edge Cases Complete:**
+  - **Issue 1:** `useAI().lookupCode` threw generic `"Failed to lookup code"` — discarded real API error messages (400 validation, 503 not configured, 500 AI failure)
+  - **Fix:** Updated all 4 `useAI` functions to read `response.json()` before throwing, using `result.error` as the error message. User now sees "Question is too short", "AI features are not configured", etc.
+  - **Issue 2:** Voice search had race condition — `transcript` from `useVoice` could be stale/empty after `stopRecording()` because `stopSpeechRecognition()` aborts before final `onresult` fires
+  - **Fix:** Added `transcriptRef` that tracks latest transcript via `useEffect`. `handleVoiceSearch` captures `transcriptRef.current` BEFORE calling `stopRecording()`. Also passes transcribed text directly to `handleSearch()` to avoid stale `query` state.
+  - **Issue 3:** No delete/history clear functionality (spec required it)
+  - **Fix:** Added `deleteCodeLookup()` to `lib/database.ts`. Code-lookup page has per-item delete (trash icon with loading spinner) and "Clear All" button in Saved tab that deletes all in parallel.
+  - **Issue 4:** No "Ask Follow-up" button (spec required it)
+  - **Fix:** Added follow-up button on each result card. Clicking pre-fills the search input with `"Follow-up: {original question}"` and switches to All Results tab.
+  - **Issue 5:** Suggestion chips used `setQuery(q); handleSearch(q)` — `setQuery` is async so `handleSearch` could read stale empty `query`
+  - **Fix:** Suggestion chips now call `handleSearch(q)` directly, passing the string as argument. `handleSearch` uses the argument, not `query` state.
+  - **Issue 6:** Double-submit possible during search
+  - **Fix:** Added `isSearching` guard at top of `handleSearch`. Search button and input disabled during search.
+  - **Verification:** Build clean (24 pages), lint 0 errors, all spec verification checklist items pass.

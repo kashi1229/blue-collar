@@ -20,11 +20,12 @@ export function useAI(): UseAIReturn {
       body: JSON.stringify({ transcription }),
     });
 
+    const result = await response.json();
+
     if (!response.ok) {
-      throw new Error('Failed to generate quote');
+      throw new Error(result.error || 'Failed to generate quote');
     }
 
-    const result = await response.json();
     return result.data;
   }, []);
 
@@ -35,11 +36,12 @@ export function useAI(): UseAIReturn {
       body: JSON.stringify({ question }),
     });
 
+    const result = await response.json();
+
     if (!response.ok) {
-      throw new Error('Failed to lookup code');
+      throw new Error(result.error || 'Code lookup failed');
     }
 
-    const result = await response.json();
     return result.data;
   }, []);
 
@@ -50,11 +52,12 @@ export function useAI(): UseAIReturn {
       body: JSON.stringify({ description }),
     });
 
+    const result = await response.json();
+
     if (!response.ok) {
-      throw new Error('Failed to find parts');
+      throw new Error(result.error || 'Failed to find parts');
     }
 
-    const result = await response.json();
     return result.data;
   }, []);
 
@@ -65,11 +68,12 @@ export function useAI(): UseAIReturn {
       body: JSON.stringify({ message, context }),
     });
 
+    const result = await response.json();
+
     if (!response.ok) {
-      throw new Error('Failed to generate message response');
+      throw new Error(result.error || 'Failed to generate message response');
     }
 
-    const result = await response.json();
     return result.data;
   }, []);
 

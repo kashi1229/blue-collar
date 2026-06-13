@@ -1,1 +1,23 @@
-Speech recognition: network error — Google servers unreachable. Will fall back to local Whisper.
+Console Error
+
+
+
+Code lookup error: "Empty response from primary model"
+app/(dashboard)/code-lookup/page.tsx (116:15) @ CodeLookupPage.useCallback[handleSearch]
+
+
+  114 |     } catch (error) {
+  115 |       const message = error instanceof Error ? error.message : 'Code lookup failed';
+> 116 |       console.error('Code lookup error:', message);
+      |               ^
+  117 |       toast.error(message);
+  118 |     } finally {
+  119 |       setIsSearching(false);
+Call Stack
+4
+
+Show 3 ignore-listed frame(s)
+CodeLookupPage.useCallback[handleSearch]
+app/(dashboard)/code-lookup/page.tsx (116:15)
+1
+2

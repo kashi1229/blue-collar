@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search, Mic, MicOff, Bookmark, BookmarkCheck,
   Copy, CheckCircle2, Clock, Sparkles,
-  ArrowRight, Loader2,
+  ArrowRight, Loader2, Trash2, RotateCcw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -14,7 +14,7 @@ import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { useVoice } from '@/hooks/use-voice';
 import { useAI } from '@/hooks/use-ai';
 import { useAuth } from '@/hooks/use-auth';
-import { createCodeLookup, getCodeLookups } from '@/lib/database';
+import { createCodeLookup, getCodeLookups, deleteCodeLookup } from '@/lib/database';
 import { formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import type { CodeLookup } from '@/types';
@@ -33,8 +33,18 @@ export default function CodeLookupPage() {
   const [showHistory, setShowHistory] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const { isRecording, transcript, startRecording, stopRecording, transcribeWithWhisper } = useVoice();
+  const {
+    isRecording, transcript, startRecording, stopRecording,
+    transcribeWithWhisper,
+  } = useVoice();
+
+  // Ref to hold the latest transcript to avoid stale closures in handleVoiceSearch
+  const transcriptRef = useRef('');
+  useEffect(() => {
+    transcriptRef.current = transcript;
+  }, [transcript]);
 
   // ─── Load history from Appwrite ──────────────────────────
   useEffect(() => {
@@ -61,11 +71,11 @@ export default function CodeLookupPage() {
   const handleSearch = useCallback(async (searchQuery?: string) => {
     const q = searchQuery || query;
     if (!q.trim()) return;
+    if (isSearching) return; // Prevent double-submit
 
     setIsSearching(true);
 
     try {
-      // Call real AI API via useAI hook → /api/ai/code-lookup → OpenCode Zen
       const aiResult = await lookupCode(q.trim());
 
       const newResult: CodeResult = {
@@ -108,18 +118,20 @@ export default function CodeLookupPage() {
     } finally {
       setIsSearching(false);
     }
-  }, [query, user, lookupCode]);
+  }, [query, user, lookupCode, isSearching]);
 
   // ─── Voice search with real transcription ─────────────────
   const handleVoiceSearch = useCallback(async () => {
     if (isRecording) {
+      // Capture transcript BEFORE stopping (avoids race condition)
+      const liveTranscript = transcriptRef.current.trim();
+
       const recording = await stopRecording();
       if (!recording) return;
 
-      // Try Web Speech API transcript first
-      let finalText = transcript.trim();
+      // Use live transcript if available, otherwise try Whisper
+      let finalText = liveTranscript;
 
-      // If empty, fall back to local Whisper
       if (!finalText) {
         finalText = await transcribeWithWhisper(recording.blob);
       }
@@ -130,12 +142,46 @@ export default function CodeLookupPage() {
       }
 
       setQuery(finalText);
-      // Auto-search with the transcribed text
+      // Auto-search with the transcribed text (pass directly to avoid stale query)
       await handleSearch(finalText);
     } else {
       await startRecording();
     }
-  }, [isRecording, transcript, startRecording, stopRecording, transcribeWithWhisper, handleSearch]);
+  }, [isRecording, startRecording, stopRecording, transcribeWithWhisper, handleSearch]);
+
+  // ─── Delete a single lookup ──────────────────────────────
+  const handleDelete = useCallback(async (id: string) => {
+    setDeletingId(id);
+    try {
+      await deleteCodeLookup(id);
+      setResults(prev => prev.filter(r => r.$id !== id));
+      toast.success('Removed from history');
+    } catch (error) {
+      console.error('Failed to delete code lookup:', error);
+      toast.error('Failed to delete');
+    } finally {
+      setDeletingId(null);
+    }
+  }, []);
+
+  // ─── Clear all history ───────────────────────────────────
+  const handleClearHistory = useCallback(async () => {
+    if (!user?.$id) return;
+    const savedItems = results.filter(r => r.saved);
+    if (savedItems.length === 0) return;
+
+    // Delete all in parallel
+    try {
+      await Promise.all(
+        savedItems.map(r => deleteCodeLookup(r.$id))
+      );
+      setResults([]);
+      toast.success('History cleared');
+    } catch (error) {
+      console.error('Failed to clear history:', error);
+      toast.error('Failed to clear history');
+    }
+  }, [user?.$id, results]);
 
   // ─── Bookmark toggle ──────────────────────────────────────
   const toggleSave = useCallback((id: string) => {
@@ -153,6 +199,12 @@ export default function CodeLookupPage() {
     toast.success('Copied to clipboard');
   }, []);
 
+  // ─── Ask follow-up ───────────────────────────────────────
+  const handleFollowUp = useCallback((question: string) => {
+    setQuery(`Follow-up: ${question}`);
+    setShowHistory(false);
+  }, []);
+
   // ─── Confidence badge color ───────────────────────────────
   const getConfidenceColor = (confidence: string) => {
     switch (confidence) {
@@ -164,6 +216,7 @@ export default function CodeLookupPage() {
   };
 
   const savedResults = results.filter(r => r.saved);
+  const displayedResults = showHistory ? savedResults : results;
 
   // ─── Loading skeleton ─────────────────────────────────────
   if (isLoading) {
@@ -194,9 +247,10 @@ export default function CodeLookupPage() {
             <input
               value={query}
               onChange={e => setQuery(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && handleSearch()}
+              onKeyDown={e => e.key === 'Enter' && !isSearching && handleSearch()}
               placeholder="e.g., What is the NEC code for 20-amp circuits in a bathroom?"
-              className="w-full h-12 pl-10 pr-4 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-sm text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-colors"
+              disabled={isSearching}
+              className="w-full h-12 pl-10 pr-4 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-sm text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-colors disabled:opacity-50"
             />
           </div>
           <Button
@@ -204,6 +258,7 @@ export default function CodeLookupPage() {
             variant={isRecording ? 'destructive' : 'secondary'}
             size="lg"
             className="px-4"
+            disabled={isSearching}
           >
             {isRecording ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
           </Button>
@@ -237,6 +292,15 @@ export default function CodeLookupPage() {
             <Bookmark className="h-3.5 w-3.5 inline mr-1" />
             Saved ({savedResults.length})
           </button>
+          {showHistory && savedResults.length > 0 && (
+            <button
+              onClick={handleClearHistory}
+              className="text-sm px-3 py-1.5 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors ml-auto"
+            >
+              <Trash2 className="h-3.5 w-3.5 inline mr-1" />
+              Clear All
+            </button>
+          )}
         </div>
       </ScrollAnimate>
 
@@ -248,7 +312,7 @@ export default function CodeLookupPage() {
       )}
 
       <AnimatePresence>
-        {(showHistory ? savedResults : results).map((result, i) => (
+        {displayedResults.map((result, i) => (
           <motion.div
             key={result.$id}
             initial={{ opacity: 0, y: 20 }}
@@ -265,6 +329,7 @@ export default function CodeLookupPage() {
                   <button
                     onClick={() => toggleSave(result.$id)}
                     className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                    title={result.saved ? 'Remove from saved' : 'Save to bookmarks'}
                   >
                     {result.saved ? (
                       <BookmarkCheck className="h-4 w-4 text-brand-500" />
@@ -275,11 +340,24 @@ export default function CodeLookupPage() {
                   <button
                     onClick={() => copyToClipboard(result.answer, result.$id)}
                     className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                    title="Copy answer to clipboard"
                   >
                     {copiedId === result.$id ? (
                       <CheckCircle2 className="h-4 w-4 text-green-500" />
                     ) : (
                       <Copy className="h-4 w-4 text-neutral-400" />
+                    )}
+                  </button>
+                  <button
+                    onClick={() => handleDelete(result.$id)}
+                    disabled={deletingId === result.$id}
+                    className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-500/10 text-neutral-400 hover:text-red-500 transition-colors disabled:opacity-50"
+                    title="Delete from history"
+                  >
+                    {deletingId === result.$id ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-4 w-4" />
                     )}
                   </button>
                 </div>
@@ -298,37 +376,50 @@ export default function CodeLookupPage() {
                 {result.answer}
               </p>
 
-              <div className="flex items-center gap-2">
-                <Badge variant="info">
-                  {result.codeReference}
-                </Badge>
-                {result.section && <span className="text-xs text-neutral-500">{result.section}</span>}
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Badge variant="info">
+                    {result.codeReference}
+                  </Badge>
+                  {result.section && <span className="text-xs text-neutral-500">{result.section}</span>}
+                </div>
+                <button
+                  onClick={() => handleFollowUp(result.question)}
+                  className="text-xs text-brand-500 hover:text-brand-600 dark:hover:text-brand-400 flex items-center gap-1 transition-colors"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Follow-up
+                </button>
               </div>
             </Card>
           </motion.div>
         ))}
       </AnimatePresence>
 
-      {!isSearching && results.length === 0 && (
+      {!isSearching && displayedResults.length === 0 && (
         <Card className="text-center py-16">
           <Search className="h-12 w-12 text-neutral-300 dark:text-neutral-700 mx-auto mb-4" />
           <h3 className="text-lg font-semibold text-neutral-900 dark:text-white mb-2">
-            Search Building Codes
+            {showHistory ? 'No Saved Lookups' : 'Search Building Codes'}
           </h3>
           <p className="text-sm text-neutral-500 max-w-sm mx-auto">
-            Ask any NEC or building code question. Get instant answers with section references.
+            {showHistory
+              ? 'Bookmark code lookups to save them for quick reference later.'
+              : 'Ask any NEC or building code question. Get instant answers with section references.'}
           </p>
-          <div className="flex flex-wrap gap-2 justify-center mt-6">
-            {['GFCI requirements', 'Wire gauge for 50A', 'Panel spacing', 'Bathroom circuits'].map(q => (
-              <button
-                key={q}
-                onClick={() => { setQuery(q); handleSearch(q); }}
-                className="text-xs px-3 py-1.5 rounded-full border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
-              >
-                {q}
-              </button>
-            ))}
-          </div>
+          {!showHistory && (
+            <div className="flex flex-wrap gap-2 justify-center mt-6">
+              {['GFCI requirements', 'Wire gauge for 50A', 'Panel spacing', 'Bathroom circuits'].map(q => (
+                <button
+                  key={q}
+                  onClick={() => handleSearch(q)}
+                  className="text-xs px-3 py-1.5 rounded-full border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+          )}
         </Card>
       )}
     </div>

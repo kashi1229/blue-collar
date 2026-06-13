@@ -228,6 +228,14 @@ export async function getCodeLookups(userId: string) {
   );
 }
 
+export async function deleteCodeLookup(documentId: string) {
+  return databases().deleteDocument(
+    appwriteConfig.databaseId,
+    appwriteConfig.collections.codeLookups,
+    documentId
+  );
+}
+
 // ─── Messages ────────────────────────────────────────────
 
 export async function createMessage(data: Omit<ClientMessage, '$id' | 'sentAt'>) {
