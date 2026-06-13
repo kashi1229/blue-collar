@@ -1,6 +1,6 @@
 'use client';
 
-import { Client, Account, Databases, Storage, Query } from 'appwrite';
+import { Client, Account, Databases, Storage, Query, AppwriteException } from 'appwrite';
 
 const APPWRITE_ENDPOINT = process.env.NEXT_PUBLIC_APPWRITE_ENDPOINT || 'https://cloud.appwrite.io/v1';
 const APPWRITE_PROJECT_ID = process.env.NEXT_PUBLIC_APPWRITE_PROJECT_ID || '';
@@ -39,6 +39,44 @@ export function getAppwriteConfigError(): string | null {
   const missing = getEnvErrors();
   if (missing.length === 0) return null;
   return `Missing environment variables: ${missing.join(', ')}. Copy .env.example to .env.local and fill in your Appwrite credentials.`;
+}
+
+export function getAppwriteErrorMessage(err: unknown): string {
+  if (!(err instanceof AppwriteException)) {
+    return err instanceof Error ? err.message : 'An unexpected error occurred';
+  }
+  const code = err.code;
+  const type = err.type;
+  const message = err.message;
+
+  if (code === 401 && type === 'user_invalid_credentials') {
+    return 'Invalid email or password. Please try again.';
+  }
+  if (code === 401 && type === 'general_unauthorized_scope') {
+    return 'Authentication method not enabled. Please enable Email/Password sign-in in your Appwrite project under Auth > Providers.';
+  }
+  if (code === 404 && type === 'user_not_found') {
+    return 'No account found with this email. Please sign up first.';
+  }
+  if (code === 409 && type === 'user_already_exists') {
+    return 'An account with this email already exists. Please sign in instead.';
+  }
+  if (code === 400 && type === 'user_password_mismatch') {
+    return 'Incorrect password. Please try again.';
+  }
+  if (code === 400 && type === 'user_email_not_whitelisted') {
+    return 'This email address is not allowed. Check your Appwrite Auth > Settings for email restrictions.';
+  }
+  if (code === 400 && type === 'user_password_more_than_limited') {
+    return 'Too many failed attempts. Please wait a moment and try again.';
+  }
+  if (code === 0 || !code) {
+    return 'Cannot reach Appwrite server. Check your internet connection and endpoint URL.';
+  }
+  if (code >= 500) {
+    return 'Appwrite server error. Please try again later.';
+  }
+  return message || `Error ${code}: Something went wrong`;
 }
 
 let clientInstance: Client | null = null;

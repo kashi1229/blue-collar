@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, useCallback, createElement } from 'react';
-import { getAppwriteAccount, isAppwriteConfigured, getAppwriteConfigError, hasActiveSession } from '@/lib/appwrite';
+import { getAppwriteAccount, isAppwriteConfigured, getAppwriteConfigError, hasActiveSession, getAppwriteErrorMessage } from '@/lib/appwrite';
 import type { User } from '@/types';
 
 interface AuthContextType {
@@ -66,24 +66,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!isAppwriteConfigured()) {
       throw new Error(getAppwriteConfigError() || 'Appwrite not configured');
     }
-    const account = getAppwriteAccount();
-    await account.createEmailPasswordSession(email, password);
-    await refreshUser();
+    try {
+      const account = getAppwriteAccount();
+      await account.createEmailPasswordSession(email, password);
+      await refreshUser();
+    } catch (err: unknown) {
+      throw new Error(getAppwriteErrorMessage(err));
+    }
   }, [refreshUser]);
 
   const register = useCallback(async (email: string, password: string, name: string) => {
     if (!isAppwriteConfigured()) {
       throw new Error(getAppwriteConfigError() || 'Appwrite not configured');
     }
-    const account = getAppwriteAccount();
-    await account.create('unique()', email, password, name);
-    await account.createEmailPasswordSession(email, password);
-    await refreshUser();
+    try {
+      const account = getAppwriteAccount();
+      await account.create('unique()', email, password, name);
+      await account.createEmailPasswordSession(email, password);
+      await refreshUser();
+    } catch (err: unknown) {
+      throw new Error(getAppwriteErrorMessage(err));
+    }
   }, [refreshUser]);
 
   const logout = useCallback(async () => {
-    const account = getAppwriteAccount();
-    await account.deleteSession('current');
+    try {
+      const account = getAppwriteAccount();
+      await account.deleteSession('current');
+    } catch {
+      // Session may already be invalid — clear local state regardless
+    }
     setUser(null);
   }, []);
 
