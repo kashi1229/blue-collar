@@ -72,7 +72,7 @@ export default function InvoicesPage() {
     }
   };
 
-  const handlePayStripe = (id: string) => {
+  const handlePayStripe = () => {
     toast.success('Stripe checkout link generated!');
   };
 
@@ -175,7 +175,7 @@ export default function InvoicesPage() {
                       </Button>
                     )}
                     {(invoice.status === 'sent' || invoice.status === 'overdue') && (
-                      <Button size="sm" variant="ghost" onClick={e => { e.stopPropagation(); handlePayStripe(invoice.$id); }}>
+                      <Button size="sm" variant="ghost" onClick={e => { e.stopPropagation(); handlePayStripe(); }}>
                         <CreditCard className="h-3.5 w-3.5" />
                       </Button>
                     )}
@@ -241,7 +241,7 @@ export default function InvoicesPage() {
               )}
               {(selectedInvoice.status === 'sent' || selectedInvoice.status === 'overdue') && (
                 <>
-                  <Button onClick={() => handlePayStripe(selectedInvoice.$id)} className="flex-1">
+                  <Button onClick={() => handlePayStripe()} className="flex-1">
                     <CreditCard className="h-4 w-4" /> Pay with Stripe
                   </Button>
                   <Button variant="success" onClick={() => handleMarkPaid(selectedInvoice.$id)} className="flex-1">

@@ -7,7 +7,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import {
   LayoutDashboard, Mic, Search, FileText, Package,
   MessageSquare, Clock, Settings, LogOut, Menu, X,
-  Bell, Sun, Moon,
+  Sun, Moon,
 } from 'lucide-react';
 
 import { Avatar } from '@/components/ui/avatar';

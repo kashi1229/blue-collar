@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Bell, Check, CheckCheck, FileText, Mic, Package,
+  Bell, Check, CheckCheck, FileText, Mic,
   MessageSquare, Clock, CreditCard, X,
 } from 'lucide-react';
 import { useNotifications, type Notification, type NotificationType } from '@/hooks/use-notifications';

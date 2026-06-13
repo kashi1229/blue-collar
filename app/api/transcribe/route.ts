@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error: 'Voice transcription is not configured.',
-          details: 'Add OPENAI_API_KEY to .env.local to enable voice input, or type your message instead.',
+          details: 'Add OPENAI_API_KEY to .env.local to enable Whisper fallback, or use a browser with Web Speech API support (Chrome, Edge, Safari).',
           configured: false,
         },
         { status: 503 }

@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search, Mic, MicOff, Bookmark, BookmarkCheck,
-  Copy, CheckCircle2, Clock, Trash2, Sparkles,
+  Copy, CheckCircle2, Clock, Sparkles,
   ArrowRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';

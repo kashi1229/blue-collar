@@ -29,8 +29,9 @@ function getZenClient(): OpenAI {
 
 // ─── Optional OpenAI Whisper (voice transcription) ────────
 // OpenCode Zen does not provide audio transcription.
-// If OPENAI_API_KEY is set, we use OpenAI Whisper for voice.
-// Otherwise, voice input is disabled (text still works).
+// If OPENAI_API_KEY is set, we use OpenAI Whisper as a fallback.
+// Primary transcription uses the browser Web Speech API (free, no key needed).
+// Whisper is only used when Web Speech API is not available.
 
 let whisperInstance: OpenAI | null = null;
 
@@ -289,15 +290,26 @@ export async function generateMessageResponse(
   };
 }
 
-// ─── Voice Transcription (OpenAI Whisper — optional) ──────
+// ─── Env Checks ──────────────────────────────────────────
+
+export function isOpenCodeConfigured(): boolean {
+  return !!process.env.OPENCODE_API_KEY && process.env.OPENCODE_API_KEY !== 'your-opencode-api-key';
+}
+
+export function isWhisperConfigured(): boolean {
+  return !!process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY !== 'your-openai-api-key';
+}
+
+// ─── Voice Transcription (OpenAI Whisper — fallback) ──────
+// Primary: Browser Web Speech API (free, client-side).
+// Fallback: OpenAI Whisper via /api/transcribe (requires OPENAI_API_KEY).
 
 export async function transcribeAudio(audioFile: File): Promise<{ text: string; duration: number }> {
   const whisper = getWhisper();
   if (!whisper) {
     throw new Error(
       'Voice transcription requires an OpenAI API key. ' +
-      'Add OPENAI_API_KEY to .env.local, or type your message instead. ' +
-      'Get a key at https://platform.openai.com/api-keys'
+      'Add OPENAI_API_KEY to .env.local, or use a browser with Web Speech API support (Chrome, Edge, Safari).'
     );
   }
 
@@ -315,24 +327,4 @@ export async function transcribeAudio(audioFile: File): Promise<{ text: string; 
     text: transcription.text,
     duration: duration,
   };
-}
-
-// ─── Env Checks ──────────────────────────────────────────
-
-export function isOpenCodeConfigured(): boolean {
-  return !!process.env.OPENCODE_API_KEY && process.env.OPENCODE_API_KEY !== 'your-opencode-api-key';
-}
-
-export function isWhisperConfigured(): boolean {
-  return !!process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY !== 'your-openai-api-key';
-}
-
-/** @deprecated Use isOpenCodeConfigured() instead */
-export function isOpenAIConfigured(): boolean {
-  return isOpenCodeConfigured();
-}
-
-/** @deprecated Use isOpenCodeConfigured() instead */
-export function isDeepSeekConfigured(): boolean {
-  return isOpenCodeConfigured();
 }

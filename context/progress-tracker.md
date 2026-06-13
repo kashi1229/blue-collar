@@ -5,10 +5,11 @@ Update this file after every meaningful implementation change.
 ## Current Phase
 
 - Phase 7: OpenCode Zen Free Models Integration ✅
+- Phase 8: Polish, Cleanup & Real-Time ✅
 
 ## Current Goal
 
-- All 13 units implemented, Appwrite auth + data wired, OpenCode Zen free AI, Stripe, Cloudinary, build passes, lint clean
+- All 13 units implemented, Appwrite auth + data wired, OpenCode Zen free AI, Stripe, Cloudinary, build passes, lint clean, real-time subscriptions active
 
 ## Completed
 
@@ -200,23 +201,52 @@ Update this file after every meaningful implementation change.
   - Made `OPENAI_API_KEY` optional (voice transcription only)
 - Updated `context/architecture.md` — Reflects OpenCode Zen as primary AI
 
-### Voice Transcription (Optional)
-- OpenCode Zen does not provide audio transcription API
-- OpenAI Whisper retained as optional service for voice input
-- If OPENAI_API_KEY is not set, voice button shows helpful message to type instead
-- Text input always works regardless of API keys
+### Voice Transcription (Dual Path)
+- **Primary:** Browser Web Speech API (free, client-side, no API key needed)
+  - Works in Chrome, Edge, Safari
+  - Real-time interim transcripts while recording
+  - Integrated into `useVoice` hook via `startSpeechRecognition()`
+- **Fallback:** OpenAI Whisper via `/api/transcribe` (requires OPENAI_API_KEY)
+  - Used when Web Speech API is not available (Firefox, older browsers)
+  - Server-side transcription with 25MB file limit
+- `useVoice` hook exposes `transcribeWithWhisper()` for fallback path
+- Estimator page automatically detects browser support and uses appropriate path
+- `useAI` hook exposes `transcribeAudio()` for client-side Whisper calls
+
+## Phase 8: Polish, Cleanup & Real-Time ✓
+
+### Lint Cleanup
+- Removed unused imports from 6 files: estimator, code-lookup, dashboard, invoices, layout, messages, notification-panel
+- Removed unused `isProcessing` state variable from estimator page
+- Removed unused `handlePayStripe` parameter from invoices page
+- Lint: 0 errors, 1 warning (React Hook Form compat — expected)
+
+### Real-Time Subscriptions
+- Created `hooks/use-realtime.ts` — Appwrite real-time subscription hook
+  - `useRealtime()` — Subscribe to a single collection with create/update/delete callbacks
+  - `useMultiRealtime()` — Subscribe to multiple collections simultaneously
+  - Uses refs for callbacks to avoid stale closures
+  - Proper cleanup on unmount
+- Exported `getClient()` from `lib/appwrite.ts` for real-time client access
+- Dashboard page: live updates for jobs and invoices (stats update instantly)
+- Messages page: new inbound messages appear instantly with toast notification
+
+### Build Verification
+- `npm run build` — ✅ passes clean (24 pages generated)
+- `npm run lint` — ✅ 0 errors, 1 warning
+- TypeScript — ✅ no type errors
 
 ## Verification
 
 - `npm run build` — ✅ passes clean (24 pages generated)
-- `npm run lint` — ✅ 0 errors, 19 warnings (unused imports + React Hook Form compat)
+- `npm run lint` — ✅ 0 errors, 1 warning (React Hook Form compat)
 - TypeScript — ✅ no type errors
 - All routes: landing, auth (3), dashboard, estimator, code-lookup, invoices (2), parts, messages, jobs, settings, API routes (8)
 
 ## Next Up
 
-- Connect all pages to real-time Appwrite subscriptions for live updates
 - Production deployment (Vercel/Railway)
+- Add real-time subscriptions to remaining pages (jobs, invoices, code-lookup, parts) if needed
 
 ## Open Questions
 
@@ -274,3 +304,13 @@ Update this file after every meaningful implementation change.
   - Rewrote all 8 API routes with real implementations, auth verification, input validation, output sanitization, and edge case handling
   - Stripe webhook handles: checkout.session.completed, checkout.session.expired, payment_intent.payment_failed
   - PDF route generates HTML → PDF buffer → Cloudinary upload with base64 fallback
+- **Phase 8: Cleanup & Real-Time Complete:**
+  - Cleaned up unused imports from 6 files (estimator, code-lookup, dashboard, invoices, layout, messages, notification-panel)
+  - Removed unused `isProcessing` state and `handlePayStripe` parameter
+  - Created `hooks/use-realtime.ts` — Appwrite real-time subscription hooks (`useRealtime`, `useMultiRealtime`) with ref-based callback pattern for React 19 compatibility
+  - Exported `getClient()` from `lib/appwrite.ts` for real-time client access
+  - Dashboard page: live updates for jobs and invoices (stats update instantly when data changes)
+  - Messages page: new inbound messages appear instantly with toast notification
+  - Voice transcription: dual path — Web Speech API primary, OpenAI Whisper fallback via `/api/transcribe`
+  - `useVoice` hook exposes `transcribeWithWhisper()` for server-side fallback
+  - Estimator page detects browser support and uses appropriate transcription path

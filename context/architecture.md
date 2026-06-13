@@ -131,10 +131,20 @@ All AI operations go through Next.js API routes (server-side):
 - Base URL: `https://opencode.ai/zen/v1` (OpenAI-compatible)
 - API key: `OPENCODE_API_KEY` (free at https://opencode.ai/auth)
 
-### Voice Transcription
-- Uses OpenAI Whisper API (optional — requires separate OPENAI_API_KEY)
-- If not configured, voice input is disabled but text input still works
+### Voice Transcription (Dual Path)
+- **Primary:** Browser Web Speech API (free, client-side, no API key needed)
+  - Works in Chrome, Edge, Safari
+  - Real-time interim transcripts while recording
+- **Fallback:** OpenAI Whisper via `/api/transcribe` (requires OPENAI_API_KEY)
+  - Used when Web Speech API is not available (Firefox, older browsers)
+  - Server-side transcription with 25MB file limit
 - OpenCode Zen does not provide audio transcription
+
+### Real-Time Updates
+- Appwrite Real-Time subscriptions via `hooks/use-realtime.ts`
+- Dashboard: live updates for jobs and invoices (stats update instantly)
+- Messages: new inbound messages appear instantly with toast notification
+- Uses ref-based callback pattern for React 19 compatibility
 
 ## Invariants
 

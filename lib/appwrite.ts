@@ -83,7 +83,7 @@ let accountInstance: Account | null = null;
 let databasesInstance: Databases | null = null;
 let storageInstance: Storage | null = null;
 
-function getClient(): Client {
+export function getClient(): Client {
   if (!clientInstance) {
     clientInstance = new Client();
     clientInstance.setEndpoint(ENDPOINT).setProject(PROJECT_ID);

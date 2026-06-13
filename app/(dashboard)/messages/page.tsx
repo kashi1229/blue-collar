@@ -6,10 +6,9 @@ import {
   Search,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { useVoice } from '@/hooks/use-voice';
 import { useAuth } from '@/hooks/use-auth';
+import { useRealtime } from '@/hooks/use-realtime';
 import { getMessages, createMessage } from '@/lib/database';
 import { cn } from '@/lib/utils';
 import toast from 'react-hot-toast';
@@ -32,6 +31,23 @@ export default function MessagesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { isRecording, startRecording, stopRecording } = useVoice();
+
+  // Real-time: new inbound messages appear instantly
+  useRealtime({
+    collection: 'messages',
+    onCreate: (payload) => {
+      const msg = payload as unknown as ClientMessage;
+      if (msg.userId === user?.$id && msg.direction === 'inbound') {
+        setMessages(prev => {
+          // Avoid duplicates
+          if (prev.some(m => m.$id === msg.$id)) return prev;
+          return [...prev, msg];
+        });
+        toast.success(`New message from ${msg.clientName || msg.clientPhone}`);
+      }
+    },
+    enabled: !!user?.$id,
+  });
 
   useEffect(() => {
     async function fetchMessages() {

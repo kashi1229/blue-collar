@@ -1,18 +1,17 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Mic, MicOff, Pause, Play, Square, Trash2,
-  FileText, Download, Send, Plus, ArrowRight,
+  Mic, Pause, Play, Square, Trash2,
+  FileText, Plus, ArrowRight,
   CheckCircle2, Loader2, Sparkles,
-  Volume2, RotateCcw, Save, Edit3,
+  RotateCcw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
 import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { useVoice } from '@/hooks/use-voice';
 import { useAuth } from '@/hooks/use-auth';
@@ -28,17 +27,6 @@ interface LineItem {
   quantity: number;
   unitPrice: number;
 }
-
-const mockTranscription = "Replace 200 amp panel in residential home. Remove existing panel, install new Square D 200 amp breaker panel. Run new grounding wire to water heater. Install 20 new circuit breakers. Complete inspection and testing. Estimated time: 8 hours. Materials include panel, breakers, wire, connectors, and grounding equipment.";
-
-const mockQuoteItems = [
-  { description: 'Remove existing 200A panel', quantity: 1, unitPrice: 450 },
-  { description: 'Square D 200A breaker panel', quantity: 1, unitPrice: 850 },
-  { description: 'New grounding wire to water heater', quantity: 1, unitPrice: 180 },
-  { description: 'Circuit breakers (20-pack)', quantity: 1, unitPrice: 320 },
-  { description: 'Wiring, connectors, and materials', quantity: 1, unitPrice: 280 },
-  { description: 'Labor (8 hours)', quantity: 8, unitPrice: 95 },
-];
 
 function formatDuration(seconds: number): string {
   const mins = Math.floor(seconds / 60);
@@ -68,7 +56,6 @@ export default function EstimatorPage() {
   const { user } = useAuth();
   const [step, setStep] = useState<Step>('record');
   const [transcription, setTranscription] = useState('');
-  const [isProcessing, setIsProcessing] = useState(false);
   const [quoteItems, setQuoteItems] = useState<LineItem[]>([]);
   const [notes, setNotes] = useState('');
   const [clientName, setClientName] = useState('');
@@ -79,8 +66,9 @@ export default function EstimatorPage() {
 
   const {
     isRecording, isPaused, duration, audioLevel,
+    transcript, interimTranscript, isSpeechSupported,
     startRecording, stopRecording, pauseRecording,
-    resumeRecording, cancelRecording, error,
+    resumeRecording, cancelRecording, transcribeWithWhisper, error,
   } = useVoice();
 
   const handleStartRecording = async () => {
@@ -90,15 +78,68 @@ export default function EstimatorPage() {
   const handleStopRecording = async () => {
     const recording = await stopRecording();
     if (recording) {
-      setIsProcessing(true);
       setStep('transcribe');
-      // Simulate transcription + AI processing
-      await new Promise(r => setTimeout(r, 2000));
-      setTranscription(mockTranscription);
-      setIsProcessing(false);
-      setStep('quote');
-      setQuoteItems(mockQuoteItems.map(item => ({ ...item, id: generateId() })));
-      toast.success('Quote generated successfully!');
+
+      // Try Web Speech API transcript first, fall back to Whisper
+      let finalText = transcript.trim();
+
+      if (!finalText && isSpeechSupported) {
+        // Web Speech API was available but didn't capture anything
+        toast.error('No speech detected. Please try again or type your description.');
+        setStep('record');
+        return;
+      }
+
+      if (!finalText && !isSpeechSupported) {
+        // Web Speech API not supported — try Whisper fallback
+        try {
+          finalText = await transcribeWithWhisper(recording.blob);
+        } catch (whisperErr) {
+          console.error('Whisper fallback failed:', whisperErr);
+          toast.error('Speech recognition not available. Please type your job description instead.');
+          setStep('record');
+          return;
+        }
+      }
+
+      if (!finalText) {
+        toast.error('No speech detected. Please try again or type your description.');
+        setStep('record');
+        return;
+      }
+
+      setTranscription(finalText);
+
+      // Send to AI for quote generation
+      try {
+        const response = await fetch('/api/ai/quote', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ transcription: finalText }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Failed to generate quote');
+        }
+
+        if (data.data?.items) {
+          setQuoteItems(data.data.items.map((item: { description: string; quantity: number; unitPrice: number }) => ({
+            ...item,
+            id: generateId(),
+          })));
+          if (data.data.notes) setNotes(data.data.notes);
+          toast.success('Quote generated successfully!');
+          setStep('quote');
+        } else {
+          throw new Error('Invalid quote response');
+        }
+      } catch (err) {
+        console.error('Quote generation error:', err);
+        toast.error(err instanceof Error ? err.message : 'Failed to generate quote. Please try again.');
+        setStep('record');
+      }
     }
   };
 
@@ -233,6 +274,12 @@ export default function EstimatorPage() {
                 </div>
               )}
 
+              {!isSpeechSupported && (
+                <div className="mb-6 p-3 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 text-sm">
+                  Speech recognition will use server-side transcription (requires OPENAI_API_KEY). For free client-side transcription, use Chrome, Edge, or Safari.
+                </div>
+              )}
+
               <div className="mb-8">
                 <AudioLevelBars level={audioLevel} isActive={isRecording && !isPaused} />
               </div>
@@ -240,9 +287,22 @@ export default function EstimatorPage() {
               <div className="text-4xl font-mono font-bold text-neutral-900 dark:text-white mb-2">
                 {formatDuration(duration)}
               </div>
-              <p className="text-sm text-neutral-500 mb-8">
+              <p className="text-sm text-neutral-500 mb-2">
                 {isRecording ? (isPaused ? 'Paused' : 'Recording...') : 'Tap to start recording'}
               </p>
+
+              {/* Show live transcript while recording */}
+              {isRecording && (transcript || interimTranscript) && (
+                <div className="max-w-md mx-auto mb-6 p-3 rounded-lg bg-neutral-50 dark:bg-neutral-800/50 text-left">
+                  <p className="text-xs text-neutral-400 mb-1">Live transcript:</p>
+                  <p className="text-sm text-neutral-700 dark:text-neutral-300">
+                    {transcript}
+                    {interimTranscript && (
+                      <span className="text-neutral-400 dark:text-neutral-500">{interimTranscript}</span>
+                    )}
+                  </p>
+                </div>
+              )}
 
               <div className="flex items-center justify-center gap-4">
                 {!isRecording ? (
@@ -302,10 +362,10 @@ export default function EstimatorPage() {
             <Card className="text-center py-12">
               <Loader2 className="h-12 w-12 text-brand-500 animate-spin mx-auto mb-4" />
               <h3 className="text-lg font-semibold text-neutral-900 dark:text-white mb-2">
-                Processing your recording...
+                Generating your quote...
               </h3>
               <p className="text-sm text-neutral-500">
-                Transcribing audio and generating quote items
+                AI is analyzing your description and creating line items
               </p>
             </Card>
           </motion.div>

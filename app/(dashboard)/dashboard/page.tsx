@@ -11,8 +11,9 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 
 import { ScrollAnimate } from '@/components/ui/scroll-animate';
-import { formatCurrency, formatDate, getStatusColor, getStatusLabel } from '@/lib/utils';
+import { formatCurrency, getStatusColor, getStatusLabel } from '@/lib/utils';
 import { useAuth } from '@/hooks/use-auth';
+import { useMultiRealtime } from '@/hooks/use-realtime';
 import { getJobs, getInvoices } from '@/lib/database';
 import type { Job, Invoice } from '@/types';
 
@@ -29,6 +30,51 @@ export default function DashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   const firstName = user?.name?.split(' ')[0] || 'there';
+
+  // Real-time subscriptions for live updates
+  useMultiRealtime({
+    channels: [
+      {
+        collection: 'jobs',
+        onCreate: (payload) => {
+          const job = payload as unknown as Job;
+          if (job.userId === user?.$id) {
+            setJobs(prev => [job, ...prev]);
+          }
+        },
+        onUpdate: (payload) => {
+          const job = payload as unknown as Job;
+          if (job.userId === user?.$id) {
+            setJobs(prev => prev.map(j => j.$id === job.$id ? job : j));
+          }
+        },
+        onDelete: (payload) => {
+          const jobId = payload.$id as string;
+          setJobs(prev => prev.filter(j => j.$id !== jobId));
+        },
+      },
+      {
+        collection: 'invoices',
+        onCreate: (payload) => {
+          const invoice = payload as unknown as Invoice;
+          if (invoice.userId === user?.$id) {
+            setInvoices(prev => [invoice, ...prev]);
+          }
+        },
+        onUpdate: (payload) => {
+          const invoice = payload as unknown as Invoice;
+          if (invoice.userId === user?.$id) {
+            setInvoices(prev => prev.map(i => i.$id === invoice.$id ? invoice : i));
+          }
+        },
+        onDelete: (payload) => {
+          const invoiceId = payload.$id as string;
+          setInvoices(prev => prev.filter(i => i.$id !== invoiceId));
+        },
+      },
+    ],
+    enabled: !!user?.$id,
+  });
 
   useEffect(() => {
     async function fetchData() {
