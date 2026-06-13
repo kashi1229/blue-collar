@@ -1,232 +1,902 @@
 # Appwrite Database Schemas — Blue-Collar AI
 
+## Table of Contents
+
+1. [Overview](#overview)
+2. [Collection: users](#collection-users)
+3. [Collection: jobs](#collection-jobs)
+4. [Collection: quotes](#collection-quotes)
+5. [Collection: invoices](#collection-invoices)
+6. [Collection: parts](#collection-parts)
+7. [Collection: code_lookups](#collection-code_lookups)
+8. [Collection: messages](#collection-messages)
+9. [All Indexes — Detailed Reference](#all-indexes--detailed-reference)
+10. [All Relationships — Detailed Reference](#all-relationships--detailed-reference)
+11. [All Permissions — Detailed Reference](#all-permissions--detailed-reference)
+12. [Cloudinary Storage](#cloudinary-storage)
+13. [Environment Variables](#environment-variables)
+
+---
+
 ## Overview
 
-Blue-Collar AI uses **Appwrite Cloud** for authentication, database, and server functions, with **Cloudinary** for file/document storage.
+| Item | Value |
+|---|---|
+| **Database Name** | `blue-collar-ai` |
+| **Total Collections** | 7 |
+| **Auth Provider** | Appwrite Cloud |
+| **File Storage** | Cloudinary |
+| **Total Indexes** | 19 (across all collections) |
+| **Total Relationships** | 10 (foreign key links) |
+
+### Collections Summary
+
+| Collection | Purpose | Records Per User |
+|---|---|---|
+| `users` | User profiles and business info | 1 |
+| `jobs` | Job records (central hub) | Many |
+| `quotes` | Generated price quotes | Many |
+| `invoices` | Generated invoices | Many |
+| `parts` | Parts search history | Many |
+| `code_lookups` | Building code search history | Many |
+| `messages` | Client text messages | Many |
 
 ---
 
-## Database: `blue-collar-ai`
+## Collection: users
 
-### Collection: `users`
+### Purpose
 
-| Attribute | Type | Required | Default | Description |
+Stores user profile and business information. This is the root collection — every other collection references users by their `$id`.
+
+### Attributes
+
+| # | Attribute | Type | Required | Default | Description |
+|---|---|---|---|---|---|
+| 1 | `$id` | string (auto) | yes | `unique()` | Appwrite document ID. Used as `userId` in all other collections. |
+| 2 | `email` | string | yes | - | User email address. Comes from Appwrite Auth during registration. |
+| 3 | `name` | string | yes | - | User full name. Comes from Appwrite Auth during registration. |
+| 4 | `businessName` | string | no | `""` | Business or company name. Set during onboarding. |
+| 5 | `trade` | string | no | `"electrician"` | Primary trade. One of: `electrician`, `plumber`, `hvac`, `general`. |
+| 6 | `serviceArea` | string | no | `""` | City and State where the user operates (e.g., "Austin, TX"). |
+| 7 | `phone` | string | no | `""` | Business phone number. |
+| 8 | `plan` | string | no | `"starter"` | Subscription plan. One of: `starter`, `pro`, `business`. |
+| 9 | `createdAt` | string | yes | `now()` | ISO 8601 timestamp of when the user was created. |
+
+### Indexes
+
+| # | Index Name | Type | Attributes Indexed | Purpose |
 |---|---|---|---|---|
-| userId | string | yes | - | Appwrite user ID (document $id) |
-| email | string | yes | - | User email address |
-| name | string | yes | - | Full name |
-| businessName | string | no | "" | Business/company name |
-| trade | string | no | "electrician" | Trade type: electrician, plumber, hvac, general |
-| serviceArea | string | no | "" | City, State service area |
-| phone | string | no | "" | Phone number |
-| plan | string | no | "starter" | Subscription plan: starter, pro, business |
-| createdAt | string | yes | now() | ISO timestamp |
+| 1 | `userId` | unique | `$id` | Fast lookup by document ID. Prevents duplicate user records. |
+| 2 | `email` | unique | `email` | Fast lookup during login. Prevents duplicate accounts with same email. |
 
-**Indexes:**
-- `userId` (unique)
-- `email` (unique)
+### Permissions
+
+| Operation | Rule | Who Can Perform |
+|---|---|---|
+| **Read** | `user:{userId}` | Only the document owner |
+| **Write** | `user:{userId}` | Only the document owner |
+| **Create** | `user:{userId}` | Any authenticated user (document owner = creator) |
+| **Delete** | `user:{userId}` | Only the document owner |
+
+### Code That Queries This Collection
+
+| File | Function | Operation | Query |
+|---|---|---|---|
+| `lib/database.ts` | `createUser()` | createDocument | N/A |
+| `lib/database.ts` | `getUser()` | getDocument | by `$id` |
+| `lib/database.ts` | `updateUser()` | updateDocument | by `$id` |
+
+### Notes
+
+- User data is stored in **two places**: Appwrite Auth (name, email) and the `users` collection (businessName, trade, serviceArea, phone, plan).
+- `lib/auth.ts` reads from the Appwrite Auth session, not the database collection, for the current user.
+- The `users` collection stores persistent business data that survives session changes.
 
 ---
 
-### Collection: `jobs`
+## Collection: jobs
 
-| Attribute | Type | Required | Default | Description |
+### Purpose
+
+Central hub collection. Every quote, invoice, and message connects back to a job. The job lifecycle drives the entire application flow.
+
+### Attributes
+
+| # | Attribute | Type | Required | Default | Description |
+|---|---|---|---|---|---|
+| 1 | `$id` | string (auto) | yes | `unique()` | Document ID |
+| 2 | `userId` | string | yes | - | Owner's user ID. Foreign key to `users.$id`. |
+| 3 | `title` | string | yes | - | Job title (e.g., "Kitchen Rewiring", "Panel Upgrade") |
+| 4 | `description` | string | no | `""` | Detailed job description |
+| 5 | `status` | string | no | `"draft"` | Current job status. See lifecycle below. |
+| 6 | `clientName` | string | no | `""` | Client's full name |
+| 7 | `clientEmail` | string | no | `""` | Client's email address |
+| 8 | `clientPhone` | string | no | `""` | Client's phone number |
+| 9 | `address` | string | no | `""` | Job site physical address |
+| 10 | `quoteAmount` | float | no | `0` | Total dollar amount of the most recent quote |
+| 11 | `invoiceAmount` | float | no | `0` | Total dollar amount of the generated invoice |
+| 12 | `createdAt` | string | yes | `now()` | ISO 8601 timestamp |
+| 13 | `completedAt` | string | no | `null` | ISO 8601 timestamp. Set when status becomes `completed`. |
+
+### Job Status Lifecycle
+
+```
+draft ──→ quoted ──→ in_progress ──→ completed ──→ invoiced ──→ paid
+  │          │            │
+  │          │            └── can go back to in_progress
+  │          └── can be declined (goes back to draft)
+  └── can be deleted at this stage
+```
+
+| Status | Value | Meaning | Can Transition To |
+|---|---|---|---|
+| Draft | `"draft"` | Job created, no quote yet | `quoted`, deleted |
+| Quoted | `"quoted"` | Quote sent to client | `in_progress`, `draft` (if declined) |
+| In Progress | `"in_progress"` | Work has started on site | `completed` |
+| Completed | `"completed"` | Work finished, awaiting invoicing | `invoiced` |
+| Invoiced | `"invoiced"` | Invoice sent to client | `paid` |
+| Paid | `"paid"` | Payment received (terminal state) | None |
+
+### Indexes
+
+| # | Index Name | Type | Attributes Indexed | Purpose |
 |---|---|---|---|---|
-| jobId | string | yes | - | Document $id |
-| userId | string | yes | - | Owner user ID |
-| title | string | yes | - | Job title |
-| description | string | no | "" | Job description |
-| status | string | no | "draft" | draft, quoted, in_progress, completed, invoiced, paid |
-| clientName | string | no | "" | Client full name |
-| clientEmail | string | no | "" | Client email |
-| clientPhone | string | no | "" | Client phone |
-| address | string | no | "" | Job address |
-| quoteAmount | float | no | 0 | Total quote amount |
-| invoiceAmount | float | no | 0 | Total invoice amount |
-| createdAt | string | yes | now() | ISO timestamp |
-| completedAt | string | no | null | Completion timestamp |
+| 1 | `userId` | key | `userId` | Fetch all jobs belonging to a specific user. Primary query for job list page. |
+| 2 | `status` | key | `status` | Filter jobs by status. Used by filter tabs (All, Active, Completed, etc.). |
+| 3 | `userId_createdAt` | compound | `userId` + `createdAt DESC` | Fetch a user's jobs sorted by newest first. Combines ownership + ordering in one index. |
 
-**Indexes:**
-- `userId` (key)
-- `status` (key)
-- `userId_createdAt` (compound: userId + createdAt DESC)
+### Permissions
+
+| Operation | Rule | Who Can Perform |
+|---|---|---|
+| **Read** | `user:{userId}` | Only the document owner |
+| **Write** | `user:{userId}` | Only the document owner |
+| **Create** | `user:{userId}` | Any authenticated user |
+| **Delete** | `user:{userId}` | Only the document owner |
+
+### Code That Queries This Collection
+
+| File | Function | Operation | Query |
+|---|---|---|---|
+| `lib/database.ts` | `createJob()` | createDocument | N/A |
+| `lib/database.ts` | `getJobs()` | listDocuments | `Query.equal('userId', userId), Query.orderDesc('createdAt')` + optional extra queries |
+| `lib/database.ts` | `getJob()` | getDocument | by `$id` |
+| `lib/database.ts` | `updateJob()` | updateDocument | by `$id` |
+| `lib/database.ts` | `deleteJob()` | deleteDocument | by `$id` |
+| `app/(dashboard)/dashboard/page.tsx` | stats | calls `getJobs()` | for dashboard statistics |
+| `app/(dashboard)/jobs/page.tsx` | list | calls `getJobs()` | with status filter |
 
 ---
 
-### Collection: `quotes`
+## Collection: quotes
 
-| Attribute | Type | Required | Default | Description |
-|---|---|---|---|---|
-| quoteId | string | yes | - | Document $id |
-| jobId | string | yes | - | Associated job ID |
-| userId | string | yes | - | Owner user ID |
-| items | string[] | yes | [] | JSON array of LineItem objects |
-| subtotal | float | yes | 0 | Subtotal before tax |
-| tax | float | yes | 0 | Tax amount |
-| taxRate | float | yes | 0.08 | Tax rate (default 8%) |
-| total | float | yes | 0 | Total amount |
-| pdfUrl | string | no | "" | Cloudinary PDF URL |
-| status | string | no | "draft" | draft, sent, accepted, declined |
-| notes | string | no | "" | Additional notes |
-| createdAt | string | yes | now() | ISO timestamp |
+### Purpose
 
-**LineItem Schema (stored as JSON string in items array):**
+Generated by the Voice Estimator feature. A job can have multiple quotes (revisions). Each quote contains line items stored as serialized JSON strings.
+
+### Attributes
+
+| # | Attribute | Type | Required | Default | Description |
+|---|---|---|---|---|---|
+| 1 | `$id` | string (auto) | yes | `unique()` | Document ID |
+| 2 | `jobId` | string | yes | - | Parent job ID. Foreign key to `jobs.$id`. |
+| 3 | `userId` | string | yes | - | Owner's user ID. Foreign key to `users.$id`. |
+| 4 | `items` | string[] | yes | `[]` | JSON-serialized LineItem objects. See LineItem schema below. |
+| 5 | `subtotal` | float | yes | `0` | Sum of all line item totals (before tax) |
+| 6 | `tax` | float | yes | `0` | Tax amount (subtotal × taxRate) |
+| 7 | `taxRate` | float | yes | `0.08` | Tax rate. Default is 8%. |
+| 8 | `total` | float | yes | `0` | Final amount (subtotal + tax) |
+| 9 | `pdfUrl` | string | no | `""` | Cloudinary URL to the generated PDF document |
+| 10 | `status` | string | no | `"draft"` | Quote status: `draft`, `sent`, `accepted`, `declined` |
+| 11 | `notes` | string | no | `""` | Additional notes or terms |
+| 12 | `createdAt` | string | yes | `now()` | ISO 8601 timestamp |
+
+### LineItem Schema
+
+Each item in the `items` array is a JSON-serialized string with this structure:
+
 ```json
 {
-  "id": "string",
-  "description": "string",
+  "id": "string (unique per item)",
+  "description": "string (e.g., 'Remove existing 200A panel')",
   "quantity": 1,
   "unitPrice": 0.00,
   "total": 0.00
 }
 ```
 
-**Indexes:**
-- `jobId` (key)
-- `userId` (key)
-- `status` (key)
+**Why JSON strings?** Appwrite does not support nested objects or arrays of objects. Line items are serialized as JSON strings within the `items` string array. The application parses them client-side using `JSON.parse()`.
 
----
+### Quote Status Values
 
-### Collection: `invoices`
-
-| Attribute | Type | Required | Default | Description |
-|---|---|---|---|---|
-| invoiceId | string | yes | - | Document $id |
-| jobId | string | yes | - | Associated job ID |
-| userId | string | yes | - | Owner user ID |
-| quoteId | string | no | "" | Associated quote ID |
-| items | string[] | yes | [] | JSON array of LineItem objects |
-| subtotal | float | yes | 0 | Subtotal before tax |
-| tax | float | yes | 0 | Tax amount |
-| taxRate | float | yes | 0.08 | Tax rate |
-| total | float | yes | 0 | Total amount |
-| stripePaymentId | string | no | "" | Stripe payment/session ID |
-| status | string | no | "draft" | draft, sent, paid, overdue, void |
-| dueDate | string | yes | - | Due date ISO timestamp |
-| notes | string | no | "" | Additional notes |
-| createdAt | string | yes | now() | ISO timestamp |
-| paidAt | string | no | null | Payment timestamp |
-
-**Indexes:**
-- `userId` (key)
-- `jobId` (key)
-- `status` (key)
-- `userId_status` (compound)
-
----
-
-### Collection: `parts`
-
-| Attribute | Type | Required | Default | Description |
-|---|---|---|---|---|
-| partId | string | yes | - | Document $id |
-| userId | string | yes | - | Owner user ID |
-| description | string | yes | - | Search query/description |
-| partNumber | string | yes | - | Part number |
-| name | string | yes | - | Part name |
-| supplier | string | yes | - | Supplier name |
-| price | float | yes | 0 | Unit price |
-| availability | string | no | "unknown" | in_stock, limited, out_of_stock, unknown |
-| url | string | no | "" | Supplier URL |
-| createdAt | string | yes | now() | ISO timestamp |
-
-**Indexes:**
-- `userId` (key)
-- `createdAt` (key)
-
----
-
-### Collection: `code_lookups`
-
-| Attribute | Type | Required | Default | Description |
-|---|---|---|---|---|
-| lookupId | string | yes | - | Document $id |
-| userId | string | yes | - | Owner user ID |
-| question | string | yes | - | User's question |
-| answer | string | yes | - | AI-generated answer |
-| codeReference | string | yes | - | NEC/code section reference |
-| section | string | no | "" | Section name |
-| createdAt | string | yes | now() | ISO timestamp |
-
-**Indexes:**
-- `userId` (key)
-- `createdAt` (key)
-
----
-
-### Collection: `messages`
-
-| Attribute | Type | Required | Default | Description |
-|---|---|---|---|---|
-| messageId | string | yes | - | Document $id |
-| jobId | string | no | "" | Associated job ID |
-| userId | string | yes | - | Owner user ID |
-| clientPhone | string | yes | - | Client phone number |
-| clientName | string | no | "" | Client name |
-| direction | string | yes | - | inbound, outbound |
-| content | string | yes | - | Message text |
-| aiGenerated | boolean | no | false | Whether AI generated this message |
-| sentAt | string | yes | now() | ISO timestamp |
-
-**Indexes:**
-- `userId` (key)
-- `clientPhone` (key)
-- `sentAt` (key)
-
----
-
-## Cloudinary Folders
-
-| Folder | Purpose | Resource Type |
+| Status | Value | Meaning |
 |---|---|---|
-| `blue-collar-ai/pdfs` | Generated quote and invoice PDFs | raw |
-| `blue-collar-ai/avatars` | User profile images | image |
-| `blue-collar-ai/documents` | General document uploads | auto |
+| Draft | `"draft"` | Quote created, not yet sent to client |
+| Sent | `"sent"` | Quote sent to client, awaiting response |
+| Accepted | `"accepted"` | Client accepted the quote |
+| Declined | `"declined"` | Client declined the quote |
 
----
+### Indexes
 
-## Relationships
-
-```
-users (1) ──── (N) jobs
-users (1) ──── (N) quotes
-users (1) ──── (N) invoices
-users (1) ──── (N) parts
-users (1) ──── (N) code_lookups
-users (1) ──── (N) messages
-
-jobs (1) ──── (N) quotes
-jobs (1) ──── (N) invoices
-jobs (1) ──── (N) messages
-
-quotes (1) ──── (0..1) invoices (optional link)
-```
-
----
-
-## Appwrite Permissions
-
-All collections use these permission rules:
-
-| Permission | Read | Write | Create | Delete |
+| # | Index Name | Type | Attributes Indexed | Purpose |
 |---|---|---|---|---|
-| Users collection | User only | User only | User only | User only |
-| All other collections | User only | User only | User only | User only |
+| 1 | `jobId` | key | `jobId` | Fetch all quotes for a specific job. Used on job detail page. |
+| 2 | `userId` | key | `userId` | Fetch all quotes for a user. Used for dashboard stats. |
+| 3 | `status` | key | `status` | Filter quotes by status (e.g., all sent quotes). |
 
-**Rule format:** `user:{userId}` for all CRUD operations. Users can only access their own data.
+### Permissions
+
+| Operation | Rule | Who Can Perform |
+|---|---|---|
+| **Read** | `user:{userId}` | Only the document owner |
+| **Write** | `user:{userId}` | Only the document owner |
+| **Create** | `user:{userId}` | Any authenticated user |
+| **Delete** | `user:{userId}` | Only the document owner |
+
+### Code That Queries This Collection
+
+| File | Function | Operation | Query |
+|---|---|---|---|
+| `lib/database.ts` | `createQuote()` | createDocument | N/A |
+| `lib/database.ts` | `getQuotes()` | listDocuments | `Query.equal('jobId', jobId), Query.orderDesc('createdAt')` |
+| `lib/database.ts` | `getQuote()` | getDocument | by `$id` |
+| `lib/database.ts` | `updateQuote()` | updateDocument | by `$id` |
+
+---
+
+## Collection: invoices
+
+### Purpose
+
+Generated from completed jobs or accepted quotes. Links to Stripe for payment processing. Invoices are financial records that should never be deleted once sent.
+
+### Attributes
+
+| # | Attribute | Type | Required | Default | Description |
+|---|---|---|---|---|---|
+| 1 | `$id` | string (auto) | yes | `unique()` | Document ID |
+| 2 | `jobId` | string | yes | - | Parent job ID. Foreign key to `jobs.$id`. |
+| 3 | `userId` | string | yes | - | Owner's user ID. Foreign key to `users.$id`. |
+| 4 | `quoteId` | string | no | `""` | Source quote ID. Foreign key to `quotes.$id`. Optional link. |
+| 5 | `items` | string[] | yes | `[]` | JSON-serialized LineItem objects (same schema as quotes) |
+| 6 | `subtotal` | float | yes | `0` | Sum of line item totals |
+| 7 | `tax` | float | yes | `0` | Tax amount |
+| 8 | `taxRate` | float | yes | `0.08` | Tax rate |
+| 9 | `total` | float | yes | `0` | Final amount (subtotal + tax) |
+| 10 | `stripePaymentId` | string | no | `""` | Stripe Checkout Session ID or Payment Intent ID |
+| 11 | `status` | string | no | `"draft"` | Invoice status (see values below) |
+| 12 | `dueDate` | string | yes | - | ISO 8601 timestamp of payment due date |
+| 13 | `notes` | string | no | `""` | Payment terms or notes |
+| 14 | `createdAt` | string | yes | `now()` | ISO 8601 timestamp |
+| 15 | `paidAt` | string | no | `null` | ISO 8601 timestamp. Set when Stripe webhook confirms payment. |
+
+### Invoice Status Values
+
+| Status | Value | Meaning |
+|---|---|---|
+| Draft | `"draft"` | Invoice created, not yet sent |
+| Sent | `"sent"` | Invoice sent to client, awaiting payment |
+| Paid | `"paid"` | Payment received and confirmed by Stripe |
+| Overdue | `"overdue"` | Payment past due date |
+| Void | `"void"` | Invoice cancelled (never delete — keep for audit trail) |
+
+### Indexes
+
+| # | Index Name | Type | Attributes Indexed | Purpose |
+|---|---|---|---|---|
+| 1 | `userId` | key | `userId` | Fetch all invoices for a user. Primary query for invoice list. |
+| 2 | `jobId` | key | `jobId` | Find invoice(s) linked to a specific job. |
+| 3 | `status` | key | `status` | Filter invoices by payment status (e.g., all overdue). |
+| 4 | `userId_status` | compound | `userId` + `status` | Fetch a user's invoices filtered by status. Optimizes filter tabs. |
+
+### Permissions
+
+| Operation | Rule | Who Can Perform |
+|---|---|---|
+| **Read** | `user:{userId}` | Only the document owner |
+| **Write** | `user:{userId}` | Only the document owner |
+| **Create** | `user:{userId}` | Any authenticated user |
+| **Delete** | `user:{userId}` | Only the document owner |
+
+**Special Rule:** Invoices with status `sent` or `paid` should not be edited or deleted in the application. This is enforced in the UI, not at the database level.
+
+### Code That Queries This Collection
+
+| File | Function | Operation | Query |
+|---|---|---|---|
+| `lib/database.ts` | `createInvoice()` | createDocument | N/A |
+| `lib/database.ts` | `getInvoices()` | listDocuments | `Query.equal('userId', userId), Query.orderDesc('createdAt')` |
+| `lib/database.ts` | `getInvoice()` | getDocument | by `$id` |
+| `lib/database.ts` | `updateInvoice()` | updateDocument | by `$id` (used by Stripe webhook) |
+
+---
+
+## Collection: parts
+
+### Purpose
+
+Stores parts search history. Each record represents one AI-powered parts lookup. Users can reference past searches to reorder the same parts.
+
+### Attributes
+
+| # | Attribute | Type | Required | Default | Description |
+|---|---|---|---|---|---|
+| 1 | `$id` | string (auto) | yes | `unique()` | Document ID |
+| 2 | `userId` | string | yes | - | Owner's user ID. Foreign key to `users.$id`. |
+| 3 | `description` | string | yes | - | Original search query or part description |
+| 4 | `partNumber` | string | yes | - | AI-identified part number (e.g., "QO230") |
+| 5 | `name` | string | yes | - | Full part name (e.g., "Square D QO230 30-Amp Breaker") |
+| 6 | `supplier` | string | yes | - | Supplier name (e.g., "Home Depot", "Lowes") |
+| 7 | `price` | float | yes | `0` | Unit price in USD |
+| 8 | `availability` | string | no | `"unknown"` | Stock status (see values below) |
+| 9 | `url` | string | no | `""` | Supplier product page URL |
+| 10 | `createdAt` | string | yes | `now()` | ISO 8601 timestamp |
+
+### Availability Values
+
+| Value | Meaning |
+|---|---|
+| `"in_stock"` | Part is in stock and available |
+| `"limited"` | Limited stock remaining |
+| `"out_of_stock"` | Part is currently unavailable |
+| `"unknown"` | Availability not determined |
+
+### Indexes
+
+| # | Index Name | Type | Attributes Indexed | Purpose |
+|---|---|---|---|---|
+| 1 | `userId` | key | `userId` | Fetch all part lookups for a user. |
+| 2 | `createdAt` | key | `createdAt` | Order lookups by date (newest first). |
+
+### Permissions
+
+| Operation | Rule | Who Can Perform |
+|---|---|---|
+| **Read** | `user:{userId}` | Only the document owner |
+| **Write** | `user:{userId}` | Only the document owner |
+| **Create** | `user:{userId}` | Any authenticated user |
+| **Delete** | `user:{userId}` | Only the document owner |
+
+### Code That Queries This Collection
+
+| File | Function | Operation | Query |
+|---|---|---|---|
+| `lib/database.ts` | `createPartLookup()` | createDocument | N/A |
+| `lib/database.ts` | `getPartLookups()` | listDocuments | `Query.equal('userId', userId), Query.orderDesc('createdAt')` |
+
+---
+
+## Collection: code_lookups
+
+### Purpose
+
+Stores NEC and building code search history. Each record represents one AI-powered code lookup. Users can reference past lookups without re-asking.
+
+### Attributes
+
+| # | Attribute | Type | Required | Default | Description |
+|---|---|---|---|---|---|
+| 1 | `$id` | string (auto) | yes | `unique()` | Document ID |
+| 2 | `userId` | string | yes | - | Owner's user ID. Foreign key to `users.$id`. |
+| 3 | `question` | string | yes | - | User's original question (e.g., "What is the code for GFCI in a bathroom?") |
+| 4 | `answer` | string | yes | - | AI-generated answer text |
+| 5 | `codeReference` | string | yes | - | NEC/code section reference (e.g., "NEC 210.11(C)(1)") |
+| 6 | `section` | string | no | `""` | Section name (e.g., "Branch Circuits Required") |
+| 7 | `createdAt` | string | yes | `now()` | ISO 8601 timestamp |
+
+### Indexes
+
+| # | Index Name | Type | Attributes Indexed | Purpose |
+|---|---|---|---|---|
+| 1 | `userId` | key | `userId` | Fetch all code lookups for a user. |
+| 2 | `createdAt` | key | `createdAt` | Order lookups by date (newest first). |
+
+### Permissions
+
+| Operation | Rule | Who Can Perform |
+|---|---|---|
+| **Read** | `user:{userId}` | Only the document owner |
+| **Write** | `user:{userId}` | Only the document owner |
+| **Create** | `user:{userId}` | Any authenticated user |
+| **Delete** | `user:{userId}` | Only the document owner |
+
+### Code That Queries This Collection
+
+| File | Function | Operation | Query |
+|---|---|---|---|
+| `lib/database.ts` | `createCodeLookup()` | createDocument | N/A |
+| `lib/database.ts` | `getCodeLookups()` | listDocuments | `Query.equal('userId', userId), Query.orderDesc('createdAt')` |
+
+---
+
+## Collection: messages
+
+### Purpose
+
+Stores client text messages. Grouped by `clientPhone` to form conversation threads. Supports both inbound (from client) and outbound (from electrician or AI) messages.
+
+### Attributes
+
+| # | Attribute | Type | Required | Default | Description |
+|---|---|---|---|---|---|
+| 1 | `$id` | string (auto) | yes | `unique()` | Document ID |
+| 2 | `jobId` | string | no | `""` | Associated job ID. Foreign key to `jobs.$id`. Optional. |
+| 3 | `userId` | string | yes | - | Owner's user ID. Foreign key to `users.$id`. |
+| 4 | `clientPhone` | string | yes | - | Client's phone number. This is the conversation key. |
+| 5 | `clientName` | string | no | `""` | Client's name |
+| 6 | `direction` | string | yes | - | Message direction (see values below) |
+| 7 | `content` | string | yes | - | Message text content |
+| 8 | `aiGenerated` | boolean | no | `false` | Whether AI auto-generated this message |
+| 9 | `sentAt` | string | yes | `now()` | ISO 8601 timestamp |
+
+### Direction Values
+
+| Value | Meaning | Display Side |
+|---|---|---|
+| `"inbound"` | Message received from client | Left side (neutral bg) |
+| `"outbound"` | Message sent by electrician or AI | Right side (brand bg) |
+
+### Indexes
+
+| # | Index Name | Type | Attributes Indexed | Purpose |
+|---|---|---|---|---|
+| 1 | `userId` | key | `userId` | Fetch all messages for a user. |
+| 2 | `clientPhone` | key | `clientPhone` | Fetch all messages for a specific phone number (conversation thread). |
+| 3 | `sentAt` | key | `sentAt` | Order messages chronologically for chat display. |
+
+### Permissions
+
+| Operation | Rule | Who Can Perform |
+|---|---|---|
+| **Read** | `user:{userId}` | Only the document owner |
+| **Write** | `user:{userId}` | Only the document owner |
+| **Create** | `user:{userId}` | Any authenticated user |
+| **Delete** | `user:{userId}` | Only the document owner |
+
+### Code That Queries This Collection
+
+| File | Function | Operation | Query |
+|---|---|---|---|
+| `lib/database.ts` | `createMessage()` | createDocument | N/A |
+| `lib/database.ts` | `getMessages()` | listDocuments | `Query.equal('userId', userId), Query.orderAsc('sentAt')` |
+| `lib/database.ts` | `getMessages()` (+ filter) | listDocuments | + `Query.equal('jobId', jobFilters[0])` |
+
+### Important Notes
+
+- Messages are grouped by `clientPhone`, NOT by `jobId`. A client can have one conversation thread spanning multiple jobs.
+- `jobId` is optional — not all messages are job-specific (e.g., general inquiries).
+- `aiGenerated` flag is used to display the sparkle indicator on AI-suggested messages in the UI.
+
+---
+
+## All Indexes — Detailed Reference
+
+### Complete Index List
+
+| # | Collection | Index Name | Type | Attributes | Purpose |
+|---|---|---|---|---|---|
+| 1 | `users` | `userId` | unique | `$id` | Prevent duplicate users. Fast auth lookup. |
+| 2 | `users` | `email` | unique | `email` | Login lookup. Prevent duplicate accounts. |
+| 3 | `jobs` | `userId` | key | `userId` | Fetch all jobs for a user |
+| 4 | `jobs` | `status` | key | `status` | Filter jobs by status |
+| 5 | `jobs` | `userId_createdAt` | compound | `userId` + `createdAt DESC` | User's jobs, newest first |
+| 6 | `quotes` | `jobId` | key | `jobId` | All quotes for a job |
+| 7 | `quotes` | `userId` | key | `userId` | All quotes for a user |
+| 8 | `quotes` | `status` | key | `status` | Filter quotes by status |
+| 9 | `invoices` | `userId` | key | `userId` | All invoices for a user |
+| 10 | `invoices` | `jobId` | key | `jobId` | Invoice(s) for a job |
+| 11 | `invoices` | `status` | key | `status` | Filter invoices by status |
+| 12 | `invoices` | `userId_status` | compound | `userId` + `status` | User's invoices filtered by status |
+| 13 | `parts` | `userId` | key | `userId` | All parts for a user |
+| 14 | `parts` | `createdAt` | key | `createdAt` | Order parts by date |
+| 15 | `code_lookups` | `userId` | key | `userId` | All code lookups for a user |
+| 16 | `code_lookups` | `createdAt` | key | `createdAt` | Order code lookups by date |
+| 17 | `messages` | `userId` | key | `userId` | All messages for a user |
+| 18 | `messages` | `clientPhone` | key | `clientPhone` | Conversation thread by phone |
+| 19 | `messages` | `sentAt` | key | `sentAt` | Order messages chronologically |
+
+### Index Types Explained
+
+| Type | Meaning | Example |
+|---|---|---|
+| **unique** | Values must be unique across all documents. Prevents duplicates. | `users.email` — no two users with same email |
+| **key** | Standard index for fast lookups. Allows duplicate values. | `jobs.userId` — many jobs can share same userId |
+| **compound** | Index on multiple attributes. Optimizes queries that filter/sort by both. | `jobs.userId_createdAt` — "my jobs, newest first" |
+
+### Query-to-Index Mapping
+
+Every actual query in the codebase and which index it uses:
+
+| Code Location | Query | Index Used |
+|---|---|---|
+| `database.ts:getJobs()` | `Query.equal('userId', userId), Query.orderDesc('createdAt')` | `jobs.userId_createdAt` |
+| `database.ts:getQuotes()` | `Query.equal('jobId', jobId), Query.orderDesc('createdAt')` | `quotes.jobId` |
+| `database.ts:getInvoices()` | `Query.equal('userId', userId), Query.orderDesc('createdAt')` | `invoices.userId` |
+| `database.ts:getPartLookups()` | `Query.equal('userId', userId), Query.orderDesc('createdAt')` | `parts.userId` |
+| `database.ts:getCodeLookups()` | `Query.equal('userId', userId), Query.orderDesc('createdAt')` | `code_lookups.userId` |
+| `database.ts:getMessages()` | `Query.equal('userId', userId), Query.orderAsc('sentAt')` | `messages.userId` |
+| `database.ts:getMessages(+filter)` | `Query.equal('jobId', jobFilters[0])` | `messages.jobId` (missing) |
+
+### Missing Indexes (Recommended)
+
+| # | Collection | Recommended Index | Type | Reason |
+|---|---|---|---|---|
+| 1 | `quotes` | `userId_createdAt` | compound | `getQuotes` filters by userId + orders by createdAt |
+| 2 | `parts` | `userId_createdAt` | compound | `getPartLookups` filters by userId + orders by createdAt |
+| 3 | `code_lookups` | `userId_createdAt` | compound | `getCodeLookups` filters by userId + orders by createdAt |
+| 4 | `messages` | `jobId` | key | `getMessages` with job filter queries this field |
+| 5 | `messages` | `userId_sentAt` | compound | `getMessages` filters by userId + orders by sentAt |
+
+---
+
+## All Relationships — Detailed Reference
+
+### Relationship Diagram
+
+```
+                         ┌─────────────────┐
+                         │     users       │
+                         │                 │
+                         │  $id (PK)       │
+                         │  email (unique) │
+                         │  name           │
+                         │  businessName   │
+                         │  trade          │
+                         │  serviceArea    │
+                         │  phone          │
+                         │  plan           │
+                         └────────┬────────┘
+                                  │
+          ┌───────────┬───────────┼───────────┬───────────┬───────────┐
+          │           │           │           │           │           │
+          ▼           ▼           ▼           ▼           ▼           ▼
+   ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐
+   │   jobs   │ │  quotes  │ │ invoices │ │  parts   │ │  code_   │ │ messages │
+   │          │ │          │ │          │ │          │ │ lookups  │ │          │
+   │ $id (PK) │ │ $id (PK) │ │ $id (PK) │ │ $id (PK) │ │ $id (PK) │ │ $id (PK) │
+   │ userId ──┤ │ userId ──┤ │ userId ──┤ │ userId ──┤ │ userId ──┤ │ userId ──┤
+   │ title    │ │ jobId ───┤ │ jobId ───┤ │ desc     │ │ question │ │ jobId    │
+   │ status   │ │ items[]  │ │ quoteId  │ │ partNum  │ │ answer   │ │ clientPh │
+   │ client*  │ │ total    │ │ items[]  │ │ name     │ │ codeRef  │ │ direction│
+   │ address  │ │ status   │ │ total    │ │ supplier │ │ section  │ │ content  │
+   │ amounts  │ │ pdfUrl   │ │ status   │ │ price    │ │          │ │ aiGen    │
+   │          │ │ notes    │ │ stripeId │ │ availab  │ │          │ │ sentAt   │
+   └──────────┘ └──────────┘ │ dueDate  │ └──────────┘ └──────────┘ └──────────┘
+                              │ paidAt   │
+                              └──────────┘
+```
+
+### Complete Foreign Key List
+
+| # | Parent Collection | Child Collection | FK Field in Child | Relationship Type | Required? |
+|---|---|---|---|---|---|
+| 1 | `users` | `jobs` | `jobs.userId` | 1:N | Yes |
+| 2 | `users` | `quotes` | `quotes.userId` | 1:N | Yes |
+| 3 | `users` | `invoices` | `invoices.userId` | 1:N | Yes |
+| 4 | `users` | `parts` | `parts.userId` | 1:N | Yes |
+| 5 | `users` | `code_lookups` | `code_lookups.userId` | 1:N | Yes |
+| 6 | `users` | `messages` | `messages.userId` | 1:N | Yes |
+| 7 | `jobs` | `quotes` | `quotes.jobId` | 1:N | Yes |
+| 8 | `jobs` | `invoices` | `invoices.jobId` | 1:N | Yes |
+| 9 | `jobs` | `messages` | `messages.jobId` | 1:N | No (optional) |
+| 10 | `quotes` | `invoices` | `invoices.quoteId` | 0..1 | No (optional) |
+
+### Relationship #1: users → jobs (1:N)
+
+| Property | Value |
+|---|---|
+| **Parent** | `users` |
+| **Child** | `jobs` |
+| **FK Field** | `jobs.userId` |
+| **Type** | One-to-Many |
+| **Required** | Yes — every job must have an owner |
+| **Delete Behavior** | No cascade. Deleting a user orphans their jobs. Application must handle cleanup. |
+| **Query Pattern** | `Query.equal('userId', userId)` |
+| **Business Rule** | Every job belongs to exactly one user. Users can only see their own jobs. |
+
+### Relationship #2: users → quotes (1:N)
+
+| Property | Value |
+|---|---|
+| **Parent** | `users` |
+| **Child** | `quotes` |
+| **FK Field** | `quotes.userId` |
+| **Type** | One-to-Many |
+| **Required** | Yes |
+| **Delete Behavior** | No cascade. Deleting a user orphans their quotes. |
+| **Query Pattern** | `Query.equal('userId', userId)` |
+| **Business Rule** | Every quote belongs to exactly one user. Used for dashboard stats. |
+
+### Relationship #3: users → invoices (1:N)
+
+| Property | Value |
+|---|---|
+| **Parent** | `users` |
+| **Child** | `invoices` |
+| **FK Field** | `invoices.userId` |
+| **Type** | One-to-Many |
+| **Required** | Yes |
+| **Delete Behavior** | No cascade. Deleting a user orphans their invoices. |
+| **Query Pattern** | `Query.equal('userId', userId)` |
+| **Business Rule** | Every invoice belongs to exactly one user. Financial records should be preserved. |
+
+### Relationship #4: users → parts (1:N)
+
+| Property | Value |
+|---|---|
+| **Parent** | `users` |
+| **Child** | `parts` |
+| **FK Field** | `parts.userId` |
+| **Type** | One-to-Many |
+| **Required** | Yes |
+| **Delete Behavior** | No cascade. Deleting a user orphans their part lookups. |
+| **Query Pattern** | `Query.equal('userId', userId)` |
+| **Business Rule** | Parts history is per-user. |
+
+### Relationship #5: users → code_lookups (1:N)
+
+| Property | Value |
+|---|---|
+| **Parent** | `users` |
+| **Child** | `code_lookups` |
+| **FK Field** | `code_lookups.userId` |
+| **Type** | One-to-Many |
+| **Required** | Yes |
+| **Delete Behavior** | No cascade. Deleting a user orphans their code lookups. |
+| **Query Pattern** | `Query.equal('userId', userId)` |
+| **Business Rule** | Code lookup history is per-user. |
+
+### Relationship #6: users → messages (1:N)
+
+| Property | Value |
+|---|---|
+| **Parent** | `users` |
+| **Child** | `messages` |
+| **FK Field** | `messages.userId` |
+| **Type** | One-to-Many |
+| **Required** | Yes |
+| **Delete Behavior** | No cascade. Deleting a user orphans their messages. |
+| **Query Pattern** | `Query.equal('userId', userId)` |
+| **Business Rule** | Messages belong to the electrician, not the client. |
+
+### Relationship #7: jobs → quotes (1:N)
+
+| Property | Value |
+|---|---|
+| **Parent** | `jobs` |
+| **Child** | `quotes` |
+| **FK Field** | `quotes.jobId` |
+| **Type** | One-to-Many |
+| **Required** | Yes — every quote must be for a job |
+| **Delete Behavior** | No cascade. Deleting a job orphans its quotes. |
+| **Query Pattern** | `Query.equal('jobId', jobId)` |
+| **Business Rule** | A job can have multiple quotes (revisions). The most recent quote is typically displayed. |
+
+### Relationship #8: jobs → invoices (1:N)
+
+| Property | Value |
+|---|---|
+| **Parent** | `jobs` |
+| **Child** | `invoices` |
+| **FK Field** | `invoices.jobId` |
+| **Type** | One-to-Many |
+| **Required** | Yes — every invoice must be for a job |
+| **Delete Behavior** | No cascade. Deleting a job orphans its invoices. |
+| **Query Pattern** | `Query.equal('jobId', jobId)` |
+| **Business Rule** | Typically 1 invoice per job, but schema allows multiples (e.g., partial invoices, change orders). |
+
+### Relationship #9: jobs → messages (1:N, optional)
+
+| Property | Value |
+|---|---|
+| **Parent** | `jobs` |
+| **Child** | `messages` |
+| **FK Field** | `messages.jobId` |
+| **Type** | One-to-Many (optional) |
+| **Required** | No — `jobId` is optional in messages |
+| **Delete Behavior** | No cascade. Deleting a job makes its messages unlinked (jobId becomes empty). |
+| **Query Pattern** | `Query.equal('jobId', jobId)` |
+| **Business Rule** | Not all messages are job-related. General inquiries may not have a job link. |
+
+### Relationship #10: quotes → invoices (0..1, optional)
+
+| Property | Value |
+|---|---|
+| **Parent** | `quotes` |
+| **Child** | `invoices` |
+| **FK Field** | `invoices.quoteId` |
+| **Type** | Optional One-to-One |
+| **Required** | No — `quoteId` is optional in invoices |
+| **Delete Behavior** | No cascade. Deleting a quote removes the link from any associated invoice. |
+| **Query Pattern** | Not directly queried. Used for data lineage only. |
+| **Business Rule** | When a quote is accepted and converted to an invoice, the invoice links back to the source quote for traceability. Not all invoices come from quotes (some are created manually). |
+
+---
+
+## All Permissions — Detailed Reference
+
+### Permission Model
+
+Appwrite uses a **role-based permission system**. Each document has four permission operations: Read, Write, Create, Delete. Each operation can have one or more rules.
+
+### Permission Rules Used in This Project
+
+| Rule | Meaning |
+|---|---|
+| `user:{userId}` | Only the user with this specific ID can perform the operation |
+| `users` | Any authenticated user can perform the operation |
+| `role:member` | Any user with the "member" role can perform the operation |
+
+### Permissions by Collection
+
+#### users Collection
+
+| Operation | Rule | Explanation |
+|---|---|---|
+| **Read** | `user:{userId}` | Only the user can read their own profile. No other user can see it. |
+| **Write** | `user:{userId}` | Only the user can update their own profile. |
+| **Create** | `user:{userId}` | Any authenticated user can create a user document. The creator becomes the owner. |
+| **Delete** | `user:{userId}` | Only the user can delete their own profile. |
+
+**Result:** Complete profile isolation. User A cannot read, update, or delete User B's profile.
+
+#### jobs Collection
+
+| Operation | Rule | Explanation |
+|---|---|---|
+| **Read** | `user:{userId}` | Only the job owner can read the job. |
+| **Write** | `user:{userId}` | Only the job owner can update the job. |
+| **Create** | `user:{userId}` | Any authenticated user can create a job. They become the owner. |
+| **Delete** | `user:{userId}` | Only the job owner can delete the job. |
+
+**Result:** Users can only see and manage their own jobs. No cross-user visibility.
+
+#### quotes Collection
+
+| Operation | Rule | Explanation |
+|---|---|---|
+| **Read** | `user:{userId}` | Only the quote owner can read the quote. |
+| **Write** | `user:{userId}` | Only the quote owner can update the quote. |
+| **Create** | `user:{userId}` | Any authenticated user can create a quote. |
+| **Delete** | `user:{userId}` | Only the quote owner can delete the quote. |
+
+**Result:** Quotes are private to the user who created them.
+
+#### invoices Collection
+
+| Operation | Rule | Explanation |
+|---|---|---|
+| **Read** | `user:{userId}` | Only the invoice owner can read the invoice. |
+| **Write** | `user:{userId}` | Only the invoice owner can update the invoice. |
+| **Create** | `user:{userId}` | Any authenticated user can create an invoice. |
+| **Delete** | `user:{userId}` | Only the invoice owner can delete the invoice. |
+
+**Result:** Financial records are private. Only the invoice creator can view or modify them.
+
+**Note:** Even though the Stripe webhook updates invoices, it uses the server-side Appwrite SDK with an admin key, bypassing user-level permissions.
+
+#### parts Collection
+
+| Operation | Rule | Explanation |
+|---|---|---|
+| **Read** | `user:{userId}` | Only the user who searched can see their parts history. |
+| **Write** | `user:{userId}` | Only the owner can update part records. |
+| **Create** | `user:{userId}` | Any authenticated user can save a parts lookup. |
+| **Delete** | `user:{userId}` | Only the owner can delete parts from their history. |
+
+**Result:** Parts search history is private per user.
+
+#### code_lookups Collection
+
+| Operation | Rule | Explanation |
+|---|---|---|
+| **Read** | `user:{userId}` | Only the user who searched can see their code lookup history. |
+| **Write** | `user:{userId}` | Only the owner can update code lookup records. |
+| **Create** | `user:{userId}` | Any authenticated user can save a code lookup. |
+| **Delete** | `user:{userId}` | Only the owner can delete code lookups from their history. |
+
+**Result:** Code lookup history is private per user.
+
+#### messages Collection
+
+| Operation | Rule | Explanation |
+|---|---|---|
+| **Read** | `user:{userId}` | Only the message owner can read their messages. |
+| **Write** | `user:{userId}` | Only the message owner can update messages. |
+| **Create** | `user:{userId}` | Any authenticated user can create a message. |
+| **Delete** | `user:{userId}` | Only the message owner can delete messages. |
+
+**Result:** Client conversations are private to the electrician. Clients cannot access the system.
+
+### Permission Summary Table
+
+| Collection | Read | Write | Create | Delete | Data Isolation |
+|---|---|---|---|---|---|
+| `users` | owner only | owner only | any auth user | owner only | Complete |
+| `jobs` | owner only | owner only | any auth user | owner only | Complete |
+| `quotes` | owner only | owner only | any auth user | owner only | Complete |
+| `invoices` | owner only | owner only | any auth user | owner only | Complete |
+| `parts` | owner only | owner only | any auth user | owner only | Complete |
+| `code_lookups` | owner only | owner only | any auth user | owner only | Complete |
+| `messages` | owner only | owner only | any auth user | owner only | Complete |
+
+### Security Implications
+
+1. **No admin access** — There is no admin role. Each user is completely isolated.
+2. **No team sharing** — Users cannot share data with other users (would require a team-based permission model).
+3. **No public data** — All data is private to the owning user.
+4. **Server-side bypass** — API routes running on the server can use the Appwrite Admin SDK to bypass user-level permissions (needed for Stripe webhooks).
+5. **Client-side enforcement only** — The permission model is enforced by Appwrite at the API level. The UI respects these permissions but cannot override them.
+
+---
+
+## Cloudinary Storage
+
+### Folder Structure
+
+| # | Folder Path | Purpose | Resource Type | Access |
+|---|---|---|---|---|
+| 1 | `blue-collar-ai/pdfs` | Generated quote and invoice PDFs | `raw` | Public URL |
+| 2 | `blue-collar-ai/avatars` | User profile images | `image` | Public URL (optimized) |
+| 3 | `blue-collar-ai/documents` | General document uploads | `auto` | Public URL |
+
+### Upload Functions
+
+| Function | File | Folder | Transformations |
+|---|---|---|---|
+| `uploadToCloudinary()` | `lib/cloudinary.ts` | configurable | None |
+| `uploadImage()` | `lib/cloudinary.ts` | `blue-collar-ai/avatars` | `w_400,h_400,c_fill,g_face` |
+| `uploadPDF()` | `lib/cloudinary.ts` | `blue-collar-ai/pdfs` | None |
+| `deleteFromCloudinary()` | `lib/cloudinary.ts` | N/A | N/A |
+| `getOptimizedUrl()` | `lib/cloudinary.ts` | N/A | Configurable transforms |
+
+### Why Cloudinary?
+
+| Reason | Explanation |
+|---|---|
+| Free tier | 25GB storage, 25GB bandwidth/month |
+| Automatic optimization | Images are auto-compressed and resized |
+| CDN delivery | Global CDN for fast PDF/image loading |
+| PDF hosting | Raw file upload support for generated PDFs |
+| URL transformations | On-the-fly image resizing via URL parameters |
 
 ---
 
 ## Environment Variables
 
-See `.env.example` for all required Appwrite environment variables.
+### Appwrite Variables
 
-| Variable | Description |
-|---|---|
-| `NEXT_PUBLIC_APPWRITE_ENDPOINT` | Appwrite API endpoint |
-| `NEXT_PUBLIC_APPWRITE_PROJECT_ID` | Appwrite project ID |
-| `NEXT_PUBLIC_APPWRITE_DATABASE_ID` | Database ID |
-| `NEXT_PUBLIC_APPWRITE_COLLECTION_*` | Collection IDs for each collection |
-| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
-| `NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET` | Cloudinary unsigned upload preset |
+| # | Variable | Description | Example Value |
+|---|---|---|---|
+| 1 | `NEXT_PUBLIC_APPWRITE_ENDPOINT` | Appwrite API endpoint URL | `https://cloud.appwrite.io/v1` |
+| 2 | `NEXT_PUBLIC_APPWRITE_PROJECT_ID` | Appwrite project unique ID | `64abc123def456...` |
+| 3 | `NEXT_PUBLIC_APPWRITE_DATABASE_ID` | Database unique ID | `64abc456ghi789...` |
+| 4 | `NEXT_PUBLIC_APPWRITE_COLLECTION_USERS` | Users collection ID | `64abc789jkl012...` |
+| 5 | `NEXT_PUBLIC_APPWRITE_COLLECTION_JOBS` | Jobs collection ID | `64abc012mno345...` |
+| 6 | `NEXT_PUBLIC_APPWRITE_COLLECTION_QUOTES` | Quotes collection ID | `64abc345pqr678...` |
+| 7 | `NEXT_PUBLIC_APPWRITE_COLLECTION_INVOICES` | Invoices collection ID | `64abc678stu901...` |
+| 8 | `NEXT_PUBLIC_APPWRITE_COLLECTION_PARTS` | Parts collection ID | `64abc901vwx234...` |
+| 9 | `NEXT_PUBLIC_APPWRITE_COLLECTION_CODE_LOOKUPS` | Code lookups collection ID | `64abc234yza567...` |
+| 10 | `NEXT_PUBLIC_APPWRITE_COLLECTION_MESSAGES` | Messages collection ID | `64abc567bcd890...` |
+
+### Cloudinary Variables
+
+| # | Variable | Description | Example Value |
+|---|---|---|---|
+| 11 | `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name | `your-cloud-name` |
+| 12 | `NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET` | Unsigned upload preset name | `blue-collar-ai` |
+
+### OpenAI Variables
+
+| # | Variable | Description | Example Value |
+|---|---|---|---|
+| 13 | `OPENAI_API_KEY` | OpenAI API key for voice + AI | `sk-proj-abc123...` |
+
+### Stripe Variables
+
+| # | Variable | Description | Example Value |
+|---|---|---|---|
+| 14 | `STRIPE_SECRET_KEY` | Stripe secret key (server-side only) | `sk_live_abc123...` |
+| 15 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe publishable key (client-side) | `pk_live_abc123...` |
+| 16 | `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret | `whsec_abc123...` |

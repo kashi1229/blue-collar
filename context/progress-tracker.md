@@ -52,6 +52,17 @@ Update this file after every meaningful implementation change.
   - Client information form
   - PDF export flow with success state
 
+## Documentation Updated
+
+- `context/appwrite-schemas.md` — Rewritten with comprehensive details:
+  - Every collection's attributes with types and defaults
+  - Indexes with exact supported queries and code usage
+  - Complete relationship map with FK fields and delete behavior
+  - Query-to-index mapping (every actual query in the codebase)
+  - Missing index recommendations
+  - Job status lifecycle with transitions
+  - Code usage examples for each collection
+
 ## Verification
 
 - `npm run build` — ✅ passes clean (24 pages generated)
