@@ -62,38 +62,64 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshUser();
   }, [refreshUser]);
 
+  const clearStaleSession = useCallback(async () => {
+    try {
+      const account = getAppwriteAccount();
+      await account.deleteSession('current');
+    } catch {
+      // Stale or missing server-side session — safe to ignore.
+      // The cookie-based check found a cookie the server doesn't recognize.
+    }
+    // Always clear the local cookie fallback so the next call isn't blocked
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = window.localStorage.getItem('cookieFallback');
+        if (raw) {
+          const parsed = JSON.parse(raw) as Record<string, string>;
+          const key = `a_session_${process.env.NEXT_PUBLIC_APPWRITE_PROJECT_ID}`;
+          if (key in parsed) {
+            delete parsed[key];
+            window.localStorage.setItem('cookieFallback', JSON.stringify(parsed));
+          }
+        }
+      } catch {
+        // Ignore parse errors
+      }
+    }
+  }, []);
+
   const login = useCallback(async (email: string, password: string) => {
     if (!isAppwriteConfigured()) {
       throw new Error(getAppwriteConfigError() || 'Appwrite not configured');
     }
+    if (hasActiveSession()) {
+      await clearStaleSession();
+    }
     try {
       const account = getAppwriteAccount();
-      if (hasActiveSession()) {
-        await account.deleteSession('current');
-      }
       await account.createEmailPasswordSession(email, password);
       await refreshUser();
     } catch (err: unknown) {
       throw new Error(getAppwriteErrorMessage(err));
     }
-  }, [refreshUser]);
+  }, [refreshUser, clearStaleSession]);
 
   const register = useCallback(async (email: string, password: string, name: string) => {
     if (!isAppwriteConfigured()) {
       throw new Error(getAppwriteConfigError() || 'Appwrite not configured');
     }
+    if (hasActiveSession()) {
+      await clearStaleSession();
+    }
     try {
       const account = getAppwriteAccount();
-      if (hasActiveSession()) {
-        await account.deleteSession('current');
-      }
       await account.create('unique()', email, password, name);
       await account.createEmailPasswordSession(email, password);
       await refreshUser();
     } catch (err: unknown) {
       throw new Error(getAppwriteErrorMessage(err));
     }
-  }, [refreshUser]);
+  }, [refreshUser, clearStaleSession]);
 
   const logout = useCallback(async () => {
     try {

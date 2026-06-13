@@ -49,13 +49,19 @@ export function getAppwriteErrorMessage(err: unknown): string {
   const type = err.type;
   const message = err.message;
 
+  if (code === 429) {
+    return 'Too many requests. Please wait a moment and try again.';
+  }
   if (code === 401 && type === 'user_invalid_credentials') {
     return 'Invalid email or password. Please try again.';
   }
   if (code === 401 && type === 'general_unauthorized_scope') {
     return 'Authentication method not enabled. Please enable Email/Password sign-in in your Appwrite project under Auth > Providers.';
   }
-  if (code === 401 && (type === 'user_unauthorized' || message?.includes('prohibited when a session is active'))) {
+  if (code === 401 && type === 'user_unauthorized') {
+    return 'Session expired. Please sign in again.';
+  }
+  if (code === 401 && message?.includes('prohibited when a session is active')) {
     return 'A session already exists. Please sign out first, then try again.';
   }
   if (code === 404 && type === 'user_not_found') {
