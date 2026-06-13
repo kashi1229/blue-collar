@@ -33,8 +33,9 @@ export default function SignUpPage() {
   const router = useRouter();
   const { register: registerUser, isAuthenticated, isLoading } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoadingForm, setIsLoadingForm] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Redirect to dashboard if already authenticated
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
       router.replace('/dashboard');
@@ -67,16 +68,16 @@ export default function SignUpPage() {
   const strengthColors = ['', 'bg-red-500', 'bg-orange-500', 'bg-yellow-500', 'bg-green-500'];
 
   const onSubmit = async (data: SignUpFormData) => {
-    setIsLoadingForm(true);
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     try {
       await registerUser(data.email, data.password, data.name);
-      toast.success('Account created! Let\'s set up your business.');
+      toast.success("Account created! Let's set up your business.");
       router.push('/sign-up/onboarding');
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to create account';
-      toast.error(message);
+      toast.error(err instanceof Error ? err.message : 'Failed to create account');
     } finally {
-      setIsLoadingForm(false);
+      setIsSubmitting(false);
     }
   };
 
@@ -168,7 +169,7 @@ export default function SignUpPage() {
           <p className="text-sm text-error-500">{errors.agreeToTerms.message}</p>
         )}
 
-        <Button type="submit" className="w-full" size="lg" isLoading={isLoadingForm || isLoading}>
+        <Button type="submit" className="w-full" size="lg" isLoading={isSubmitting}>
           Create Account
         </Button>
       </form>

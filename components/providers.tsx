@@ -3,7 +3,9 @@
 import { AuthProvider } from '@/hooks/use-auth';
 import { ThemeProvider } from '@/components/theme-provider';
 import { Toaster } from 'react-hot-toast';
-import { isAppwriteConfigured, getAppwriteConfigError } from '@/lib/appwrite';
+import { getAppwriteConfigError } from '@/lib/appwrite';
+
+// ─── Config Error Banner ─────────────────────────────────
 
 function ConfigCheck({ children }: { children: React.ReactNode }) {
   const error = getAppwriteConfigError();
@@ -20,6 +22,8 @@ function ConfigCheck({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
+
+// ─── Root Providers ──────────────────────────────────────
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (

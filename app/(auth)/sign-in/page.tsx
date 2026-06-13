@@ -23,8 +23,9 @@ export default function SignInPage() {
   const router = useRouter();
   const { login, isAuthenticated, isLoading } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoadingForm, setIsLoadingForm] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Redirect to dashboard if already authenticated
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
       router.replace('/dashboard');
@@ -40,16 +41,16 @@ export default function SignInPage() {
   });
 
   const onSubmit = async (data: SignInFormData) => {
-    setIsLoadingForm(true);
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     try {
       await login(data.email, data.password);
       toast.success('Welcome back!');
       router.push('/dashboard');
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Invalid email or password';
-      toast.error(message);
+      toast.error(err instanceof Error ? err.message : 'Invalid email or password');
     } finally {
-      setIsLoadingForm(false);
+      setIsSubmitting(false);
     }
   };
 
@@ -103,7 +104,7 @@ export default function SignInPage() {
           </a>
         </div>
 
-        <Button type="submit" className="w-full" size="lg" isLoading={isLoadingForm || isLoading}>
+        <Button type="submit" className="w-full" size="lg" isLoading={isSubmitting}>
           Sign In
         </Button>
       </form>

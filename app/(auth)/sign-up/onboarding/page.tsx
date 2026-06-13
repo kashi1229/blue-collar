@@ -3,7 +3,10 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Zap, Wrench, Thermometer, HardHat, ChevronRight, Building2, Phone, MapPin, CheckCircle2 } from 'lucide-react';
+import {
+  Zap, Wrench, Thermometer, HardHat, ChevronRight,
+  Building2, Phone, MapPin, CheckCircle2,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
@@ -30,13 +33,16 @@ export default function OnboardingPage() {
   const router = useRouter();
   const { user, refreshUser } = useAuth();
   const [step, setStep] = useState(1);
-  const [selectedTrade, setSelectedTrade] = useState<string>('');
+  const [selectedTrade, setSelectedTrade] = useState('');
   const [businessName, setBusinessName] = useState('');
   const [phone, setPhone] = useState('');
   const [serviceArea, setServiceArea] = useState('');
   const [experience, setExperience] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   const handleComplete = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
     try {
       if (user) {
         await updateUserPrefs({
@@ -48,16 +54,18 @@ export default function OnboardingPage() {
         await refreshUser();
       }
       toast.success('Welcome to Blue-Collar AI!');
-      router.push('/dashboard');
+      router.push('/sign-in');
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to save setup. Please try again.';
-      toast.error(message);
+      toast.error(err instanceof Error ? err.message : 'Failed to save setup. Please try again.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
   return (
     <div className="min-h-screen bg-white dark:bg-neutral-950 flex items-center justify-center p-4">
       <div className="w-full max-w-2xl">
+        {/* Step indicators */}
         <div className="text-center mb-8">
           <div className="flex items-center justify-center gap-2 mb-4">
             {[1, 2, 3].map(s => (
@@ -76,7 +84,7 @@ export default function OnboardingPage() {
             ))}
           </div>
           <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">
-            {step === 1 && 'What\'s your trade?'}
+            {step === 1 && "What's your trade?"}
             {step === 2 && 'Tell us about your business'}
             {step === 3 && 'Almost there!'}
           </h1>
@@ -223,7 +231,7 @@ export default function OnboardingPage() {
               <ChevronRight className="h-4 w-4" />
             </Button>
           ) : (
-            <Button onClick={handleComplete}>
+            <Button onClick={handleComplete} isLoading={isSaving}>
               Complete Setup
               <CheckCircle2 className="h-4 w-4" />
             </Button>
@@ -231,7 +239,7 @@ export default function OnboardingPage() {
         </div>
 
         <button
-          onClick={() => router.push('/dashboard')}
+          onClick={() => router.push('/sign-in')}
           className="w-full mt-4 text-sm text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300 text-center"
         >
           Skip for now

@@ -11,11 +11,12 @@ import {
 } from 'lucide-react';
 
 import { Avatar } from '@/components/ui/avatar';
-
 import { useTheme } from '@/components/theme-provider';
 import { useAuth } from '@/hooks/use-auth';
 import { isAppwriteConfigured, getAppwriteConfigError } from '@/lib/appwrite';
 import { cn } from '@/lib/utils';
+
+// ─── Nav Config ──────────────────────────────────────────
 
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -35,10 +36,17 @@ const bottomNavItems = [
   { href: '/jobs', label: 'Jobs', icon: Clock },
 ];
 
+// ─── Sidebar ─────────────────────────────────────────────
+
 function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
   const { user, logout } = useAuth();
+
+  const handleLogout = async () => {
+    await logout();
+    window.location.href = '/';
+  };
 
   return (
     <>
@@ -118,7 +126,7 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
           </div>
 
           <button
-            onClick={() => { logout(); window.location.href = '/'; }}
+            onClick={handleLogout}
             className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-neutral-400 hover:text-red-400 hover:bg-neutral-800/50 w-full transition-colors"
           >
             <LogOut className="h-5 w-5" />
@@ -129,6 +137,8 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
     </>
   );
 }
+
+// ─── TopBar ──────────────────────────────────────────────
 
 function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
   const pathname = usePathname();
@@ -178,6 +188,8 @@ function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
   );
 }
 
+// ─── BottomNav ───────────────────────────────────────────
+
 function BottomNav() {
   const pathname = usePathname();
 
@@ -205,6 +217,8 @@ function BottomNav() {
   );
 }
 
+// ─── Auth Guard + Layout ─────────────────────────────────
+
 export default function DashboardLayout({
   children,
 }: {
@@ -213,14 +227,19 @@ export default function DashboardLayout({
   const { isAuthenticated, isLoading } = useAuth();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      router.push('/sign-in');
+    if (isLoading) return;
+    if (isAuthenticated) {
+      setAuthReady(true);
+    } else {
+      router.replace('/sign-in');
     }
   }, [isAuthenticated, isLoading, router]);
 
-  if (isLoading || !isAuthenticated) {
+  // Show loading spinner while auth is resolving
+  if (!authReady) {
     const configError = isAppwriteConfigured() ? null : getAppwriteConfigError();
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-white dark:bg-neutral-950 gap-4">
