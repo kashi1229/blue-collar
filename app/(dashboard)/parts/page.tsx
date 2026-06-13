@@ -1,31 +1,22 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Package, Search, Mic, MicOff, MapPin,
-  DollarSign, CheckCircle2, Clock, Plus, ExternalLink,
+  Clock, Plus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { useVoice } from '@/hooks/use-voice';
-import { formatCurrency, formatRelativeTime, generateId, getStatusColor } from '@/lib/utils';
+import { useAuth } from '@/hooks/use-auth';
+import { createPartLookup, getPartLookups } from '@/lib/database';
+import { formatCurrency, formatDate, generateId, getStatusColor } from '@/lib/utils';
 import toast from 'react-hot-toast';
+import type { PartLookup } from '@/types';
 
-interface PartResult {
-  id: string;
-  name: string;
-  partNumber: string;
-  description: string;
-  supplier: string;
-  price: number;
-  availability: 'in_stock' | 'limited' | 'out_of_stock';
-  query: string;
-  timestamp: Date;
-}
-
-const mockParts: Omit<PartResult, 'id' | 'query' | 'timestamp'>[] = [
+const mockParts: Omit<PartLookup, '$id' | 'userId' | 'createdAt'>[] = [
   { name: 'Square D QO230 30-Amp Double-Pole Breaker', partNumber: 'QO230', description: '30A double-pole circuit breaker', supplier: 'Home Depot', price: 12.98, availability: 'in_stock' },
   { name: 'Southwire 14/2 NM-B Romex Cable 250ft', partNumber: '28828255', description: '14/2 with ground NM-B cable', supplier: 'Home Depot', price: 89.97, availability: 'in_stock' },
   { name: 'Leviton 20A GFCI Outlet White', partNumber: 'GFNT20W', description: 'Self-testing GFCI receptacle', supplier: 'Home Depot', price: 18.47, availability: 'limited' },
@@ -33,11 +24,27 @@ const mockParts: Omit<PartResult, 'id' | 'query' | 'timestamp'>[] = [
 ];
 
 export default function PartsPage() {
+  const { user } = useAuth();
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<PartResult[]>([]);
+  const [results, setResults] = useState<PartLookup[]>([]);
   const [isSearching, setIsSearching] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const { isRecording, startRecording, stopRecording } = useVoice();
+
+  useEffect(() => {
+    async function fetchHistory() {
+      if (!user?.$id) return;
+      try {
+        const result = await getPartLookups(user.$id);
+        setResults(result.documents as unknown as PartLookup[]);
+      } catch (error) {
+        console.error('Failed to fetch parts:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    fetchHistory();
+  }, [user?.$id]);
 
   const handleSearch = async (q?: string) => {
     const searchQuery = q || query;
@@ -46,12 +53,34 @@ export default function PartsPage() {
     await new Promise(r => setTimeout(r, 1200));
 
     const part = mockParts[results.length % mockParts.length];
-    setResults(prev => [{
+    const newPart: PartLookup = {
       ...part,
-      id: generateId(),
-      query: searchQuery,
-      timestamp: new Date(),
-    }, ...prev]);
+      $id: generateId(),
+      userId: user?.$id || '',
+      createdAt: new Date().toISOString(),
+    };
+
+    let finalPart = newPart;
+
+    // Save to Appwrite
+    if (user?.$id) {
+      try {
+        const saved = await createPartLookup({
+          userId: user.$id,
+          description: searchQuery,
+          partNumber: part.partNumber,
+          name: part.name,
+          supplier: part.supplier,
+          price: part.price,
+          availability: part.availability,
+        });
+        finalPart = { ...newPart, $id: saved.$id };
+      } catch (error) {
+        console.error('Failed to save part lookup:', error);
+      }
+    }
+
+    setResults(prev => [finalPart, ...prev]);
     setIsSearching(false);
     setQuery('');
     toast.success('Part found!');
@@ -71,6 +100,18 @@ export default function PartsPage() {
   };
 
   const availabilityLabel = (a: string) => a.replace(/_/g, ' ');
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6 max-w-4xl mx-auto">
+        <div className="h-8 w-48 bg-neutral-200 dark:bg-neutral-800 rounded animate-pulse" />
+        <div className="h-24 bg-neutral-200 dark:bg-neutral-800 rounded-xl animate-pulse" />
+        {[1, 2].map(i => (
+          <div key={i} className="h-24 bg-neutral-200 dark:bg-neutral-800 rounded-xl animate-pulse" />
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
@@ -123,7 +164,7 @@ export default function PartsPage() {
       )}
 
       {results.map((part, i) => (
-        <ScrollAnimate key={part.id} delay={i * 0.05}>
+        <ScrollAnimate key={part.$id} delay={i * 0.05}>
           <Card className="hover:shadow-md transition-shadow">
             <div className="flex items-start justify-between">
               <div className="flex-1">
@@ -137,7 +178,7 @@ export default function PartsPage() {
                 <p className="text-xs text-neutral-400">{part.description}</p>
                 <div className="flex items-center gap-3 mt-2 text-xs text-neutral-500">
                   <span className="flex items-center gap-1"><MapPin className="h-3 w-3" />{part.supplier}</span>
-                  <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{formatRelativeTime(part.timestamp)}</span>
+                  <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{formatDate(part.createdAt)}</span>
                 </div>
               </div>
               <div className="text-right">

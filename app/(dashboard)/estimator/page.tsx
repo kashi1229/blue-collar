@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Mic, MicOff, Pause, Play, Square, Trash2,
   FileText, Download, Send, Plus, ArrowRight,
-  CheckCircle2, Loader2, Sparkles, Clock,
+  CheckCircle2, Loader2, Sparkles,
   Volume2, RotateCcw, Save, Edit3,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { useVoice } from '@/hooks/use-voice';
+import { useAuth } from '@/hooks/use-auth';
+import { createJob, createQuote } from '@/lib/database';
 import { cn, formatCurrency, generateId, calculateSubtotal, calculateTax } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
@@ -63,6 +65,7 @@ function AudioLevelBars({ level, isActive }: { level: number; isActive: boolean 
 }
 
 export default function EstimatorPage() {
+  const { user } = useAuth();
   const [step, setStep] = useState<Step>('record');
   const [transcription, setTranscription] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
@@ -72,6 +75,7 @@ export default function EstimatorPage() {
   const [clientEmail, setClientEmail] = useState('');
   const [clientPhone, setClientPhone] = useState('');
   const [clientAddress, setClientAddress] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   const {
     isRecording, isPaused, duration, audioLevel,
@@ -126,9 +130,51 @@ export default function EstimatorPage() {
   const tax = calculateTax(subtotal);
   const total = subtotal + tax;
 
-  const handleExport = () => {
-    toast.success('Quote PDF generated!');
-    setStep('export');
+  const handleExport = async () => {
+    if (!user?.$id) {
+      toast.error('You must be logged in');
+      return;
+    }
+    setIsSaving(true);
+    try {
+      // Create a job first
+      const job = await createJob({
+        userId: user.$id,
+        title: clientName ? `Job for ${clientName}` : 'Voice Estimate',
+        description: transcription.slice(0, 200),
+        status: 'draft',
+        clientName,
+        clientEmail,
+        clientPhone,
+        address: clientAddress,
+        quoteAmount: total,
+        invoiceAmount: 0,
+      });
+
+      // Create the quote
+      await createQuote({
+        jobId: job.$id,
+        userId: user.$id,
+        items: quoteItems.map(item => ({
+          ...item,
+          total: item.quantity * item.unitPrice,
+        })),
+        subtotal,
+        tax,
+        taxRate: 0.08,
+        total,
+        status: 'draft',
+        notes,
+      });
+
+      toast.success('Quote saved to Appwrite!');
+      setStep('export');
+    } catch (error) {
+      console.error('Failed to save quote:', error);
+      toast.error('Failed to save quote');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -417,10 +463,16 @@ export default function EstimatorPage() {
                 <RotateCcw className="h-4 w-4" />
                 Start Over
               </Button>
-              <Button onClick={handleExport} className="flex-1">
-                <FileText className="h-4 w-4" />
-                Generate PDF
-                <ArrowRight className="h-4 w-4" />
+              <Button onClick={handleExport} className="flex-1" disabled={isSaving}>
+                {isSaving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <FileText className="h-4 w-4" />
+                    Save Quote
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
               </Button>
             </div>
           </motion.div>
@@ -437,10 +489,10 @@ export default function EstimatorPage() {
             <Card className="text-center py-8">
               <CheckCircle2 className="h-16 w-16 text-green-500 mx-auto mb-4" />
               <h3 className="text-xl font-bold text-neutral-900 dark:text-white mb-2">
-                Quote Generated!
+                Quote Saved!
               </h3>
               <p className="text-neutral-500 mb-6">
-                Your professional quote is ready to share
+                Your quote has been saved to your account
               </p>
 
               <div className="bg-neutral-50 dark:bg-neutral-800/50 rounded-xl p-6 max-w-md mx-auto text-left mb-6">
@@ -449,15 +501,11 @@ export default function EstimatorPage() {
                     <FileText className="h-4 w-4 text-white" />
                   </div>
                   <div>
-                    <div className="font-semibold text-neutral-900 dark:text-white text-sm">Quote #Q-2024-001</div>
-                    <div className="text-xs text-neutral-500">Panel Replacement</div>
+                    <div className="font-semibold text-neutral-900 dark:text-white text-sm">Quote Saved</div>
+                    <div className="text-xs text-neutral-500">{quoteItems.length} line items</div>
                   </div>
                 </div>
                 <div className="space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-neutral-500">Items</span>
-                    <span className="text-neutral-900 dark:text-white">{quoteItems.length} line items</span>
-                  </div>
                   <div className="flex justify-between">
                     <span className="text-neutral-500">Total</span>
                     <span className="font-bold text-brand-500">{formatCurrency(total)}</span>
@@ -466,36 +514,21 @@ export default function EstimatorPage() {
               </div>
 
               <div className="flex gap-3 justify-center">
-                <Button variant="secondary">
-                  <Download className="h-4 w-4" />
-                  Download PDF
-                </Button>
-                <Button>
-                  <Send className="h-4 w-4" />
-                  Send to Client
+                <Button variant="secondary" onClick={() => {
+                  setStep('record');
+                  setTranscription('');
+                  setQuoteItems([]);
+                  setNotes('');
+                  setClientName('');
+                  setClientEmail('');
+                  setClientPhone('');
+                  setClientAddress('');
+                }}>
+                  <Mic className="h-4 w-4" />
+                  New Estimate
                 </Button>
               </div>
             </Card>
-
-            <div className="flex gap-3">
-              <Button variant="secondary" onClick={() => {
-                setStep('record');
-                setTranscription('');
-                setQuoteItems([]);
-                setNotes('');
-                setClientName('');
-                setClientEmail('');
-                setClientPhone('');
-                setClientAddress('');
-              }} className="flex-1">
-                <Mic className="h-4 w-4" />
-                New Estimate
-              </Button>
-              <Button variant="secondary" onClick={() => setStep('quote')} className="flex-1">
-                <Edit3 className="h-4 w-4" />
-                Edit Quote
-              </Button>
-            </div>
           </motion.div>
         )}
       </AnimatePresence>

@@ -1,49 +1,42 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search, Mic, MicOff, Bookmark, BookmarkCheck,
   Copy, CheckCircle2, Clock, Trash2, Sparkles,
-  ArrowRight, ExternalLink,
+  ArrowRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { useVoice } from '@/hooks/use-voice';
-import { formatRelativeTime, generateId } from '@/lib/utils';
+import { useAuth } from '@/hooks/use-auth';
+import { createCodeLookup, getCodeLookups } from '@/lib/database';
+import { formatDate, generateId } from '@/lib/utils';
 import toast from 'react-hot-toast';
+import type { CodeLookup } from '@/types';
 
-interface CodeResult {
-  id: string;
-  question: string;
-  answer: string;
-  codeReference: string;
-  section: string;
-  confidence: 'high' | 'medium' | 'low';
+interface CodeResult extends CodeLookup {
   saved: boolean;
-  timestamp: Date;
+  confidence: 'high' | 'medium' | 'low';
 }
 
-const mockResults: Omit<CodeResult, 'id' | 'saved' | 'timestamp'>[] = [
+const mockResults: Omit<CodeResult, '$id' | 'userId' | 'question' | 'saved' | 'createdAt'>[] = [
   {
-    question: 'What is the NEC code for 20-amp circuits in a residential bathroom?',
     answer: 'According to NEC 210.11(C)(1), at least one 20-ampere branch circuit shall be provided to supply a bathroom receptacle outlet(s). Such circuits shall have no other outlets. Where the 20-ampere circuit supplies a single bathroom, outlets for other bathrooms are permitted to be supplied in accordance with 220.23.',
     codeReference: 'NEC 210.11(C)(1)',
     section: 'Branch Circuits Required',
     confidence: 'high',
   },
   {
-    question: 'How far apart must GFCI outlets be in a kitchen?',
     answer: 'NEC 210.52(C)(1) requires that no point along the countertop surface shall be more than 600mm (24 inches) from a receptacle outlet. This means GFCI-protected receptacles must be placed so that no point on the counter is more than 2 feet from an outlet.',
     codeReference: 'NEC 210.52(C)(1)',
     section: 'Receptacle Placement',
     confidence: 'high',
   },
   {
-    question: 'What wire gauge is required for a 50-amp circuit?',
     answer: 'For a 50-ampere circuit at 240 volts, NEC Table 310.16 requires minimum 6 AWG copper or 4 AWG aluminum conductors rated at 75°C. For continuous loads, the conductor must be rated at 125% of the load.',
     codeReference: 'NEC Table 310.16',
     section: 'Conductor Ampacities',
@@ -52,13 +45,35 @@ const mockResults: Omit<CodeResult, 'id' | 'saved' | 'timestamp'>[] = [
 ];
 
 export default function CodeLookupPage() {
+  const { user } = useAuth();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CodeResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   const { isRecording, startRecording, stopRecording } = useVoice();
+
+  useEffect(() => {
+    async function fetchHistory() {
+      if (!user?.$id) return;
+      try {
+        const result = await getCodeLookups(user.$id);
+        const lookups = (result.documents as unknown as CodeLookup[]).map(l => ({
+          ...l,
+          saved: true,
+          confidence: 'high' as const,
+        }));
+        setResults(lookups);
+      } catch (error) {
+        console.error('Failed to fetch code lookups:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    fetchHistory();
+  }, [user?.$id]);
 
   const handleSearch = async (searchQuery?: string) => {
     const q = searchQuery || query;
@@ -72,13 +87,32 @@ export default function CodeLookupPage() {
     const mockResult = mockResults[results.length % mockResults.length];
     const newResult: CodeResult = {
       ...mockResult,
-      id: generateId(),
+      $id: generateId(),
+      userId: user?.$id || '',
       question: q,
       saved: false,
-      timestamp: new Date(),
+      createdAt: new Date().toISOString(),
     };
 
-    setResults(prev => [newResult, ...prev]);
+    let finalResult = newResult;
+
+    // Save to Appwrite
+    if (user?.$id) {
+      try {
+        const saved = await createCodeLookup({
+          userId: user.$id,
+          question: q,
+          answer: mockResult.answer,
+          codeReference: mockResult.codeReference,
+          section: mockResult.section,
+        });
+        finalResult = { ...newResult, $id: saved.$id, saved: true };
+      } catch (error) {
+        console.error('Failed to save code lookup:', error);
+      }
+    }
+
+    setResults(prev => [finalResult, ...prev]);
     setIsSearching(false);
     setQuery('');
     toast.success('Code reference found!');
@@ -98,7 +132,7 @@ export default function CodeLookupPage() {
 
   const toggleSave = (id: string) => {
     setResults(prev => prev.map(r =>
-      r.id === id ? { ...r, saved: !r.saved } : r
+      r.$id === id ? { ...r, saved: !r.saved } : r
     ));
     toast.success('Updated bookmarks');
   };
@@ -120,6 +154,18 @@ export default function CodeLookupPage() {
   };
 
   const savedResults = results.filter(r => r.saved);
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6 max-w-4xl mx-auto">
+        <div className="h-8 w-48 bg-neutral-200 dark:bg-neutral-800 rounded animate-pulse" />
+        <div className="h-12 bg-neutral-200 dark:bg-neutral-800 rounded-xl animate-pulse" />
+        {[1, 2].map(i => (
+          <div key={i} className="h-32 bg-neutral-200 dark:bg-neutral-800 rounded-xl animate-pulse" />
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
@@ -193,7 +239,7 @@ export default function CodeLookupPage() {
       <AnimatePresence>
         {(showHistory ? savedResults : results).map((result, i) => (
           <motion.div
-            key={result.id}
+            key={result.$id}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -206,7 +252,7 @@ export default function CodeLookupPage() {
                 </Badge>
                 <div className="flex items-center gap-1">
                   <button
-                    onClick={() => toggleSave(result.id)}
+                    onClick={() => toggleSave(result.$id)}
                     className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
                   >
                     {result.saved ? (
@@ -216,10 +262,10 @@ export default function CodeLookupPage() {
                     )}
                   </button>
                   <button
-                    onClick={() => copyToClipboard(result.answer, result.id)}
+                    onClick={() => copyToClipboard(result.answer, result.$id)}
                     className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
                   >
-                    {copiedId === result.id ? (
+                    {copiedId === result.$id ? (
                       <CheckCircle2 className="h-4 w-4 text-green-500" />
                     ) : (
                       <Copy className="h-4 w-4 text-neutral-400" />
@@ -230,7 +276,7 @@ export default function CodeLookupPage() {
 
               <p className="text-xs text-neutral-400 mb-2 flex items-center gap-1">
                 <Clock className="h-3 w-3" />
-                {formatRelativeTime(result.timestamp)}
+                {formatDate(result.createdAt)}
               </p>
 
               <h3 className="text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-2">
@@ -245,7 +291,7 @@ export default function CodeLookupPage() {
                 <Badge variant="info">
                   {result.codeReference}
                 </Badge>
-                <span className="text-xs text-neutral-500">{result.section}</span>
+                {result.section && <span className="text-xs text-neutral-500">{result.section}</span>}
               </div>
             </Card>
           </motion.div>

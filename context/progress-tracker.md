@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- Phase 4: Appwrite Integration Complete ✅
+- Phase 5: Real Appwrite Data Wiring Complete ✅
 
 ## Current Goal
 
-- All 13 units implemented, Appwrite auth wired, build passes, lint clean
+- All 13 units implemented, Appwrite auth + data wired, build passes, lint clean
 
 ## Completed
 
@@ -118,6 +118,20 @@ Update this file after every meaningful implementation change.
   - Job status lifecycle with transitions
   - Code usage examples for each collection
 
+## Phase 5: Real Appwrite Data Wiring ✓
+
+- Dashboard page: fetches real jobs + invoices from Appwrite, computes live stats
+- Estimator page: saves quotes to Appwrite on export (creates Job + Quote)
+- Code Lookup page: fetches history and saves new lookups to Appwrite
+- Jobs page: fetches from Appwrite, delete/status updates persist
+- Invoices page: fetches from Appwrite, send/mark-paid actions persist
+- Messages page: fetches and sends messages via Appwrite, groups contacts
+- Parts page: fetches history and saves lookups to Appwrite
+- Create Invoice page: wired to Appwrite (creates standalone invoices)
+- Settings page: save handler persists to Appwrite (updateUserName + updateUserPrefs)
+- Fixed React 19 readonly $id issues (spread pattern instead of mutation)
+- Fixed createInvoice signature (optional jobId, flexible fields)
+
 ## Verification
 
 - `npm run build` — ✅ passes clean (24 pages generated)
@@ -130,12 +144,6 @@ Update this file after every meaningful implementation change.
 - Wire real OpenAI API calls (replace mock AI responses in API routes)
 - Wire real Stripe integration (replace mock Stripe checkout)
 - Wire Cloudinary file uploads (avatars, PDFs)
-- Add real-time data fetching (currently all pages use static/mock data)
-- Connect dashboard stats to real Appwrite data
-- Connect job history to real Appwrite data
-- Connect invoice list to real Appwrite data
-- Connect messages to real Appwrite data
-- Connect parts/code-lookup history to real Appwrite data
 
 ## Open Questions
 
@@ -156,3 +164,4 @@ Update this file after every meaningful implementation change.
 - Starting fresh build of Blue-Collar AI
 - Next.js project already initialized with Tailwind CSS
 - Phase 4: Completed Appwrite auth integration — all pages now use real auth
+- Phase 5: Completed real Appwrite data wiring — all dashboard pages fetch and save data to Appwrite

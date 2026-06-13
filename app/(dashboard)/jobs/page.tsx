@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
-  Clock, Plus, Search, Filter, MapPin, Phone,
-  Mail, Eye, FileText, Trash2, ChevronDown,
+  Clock, Plus, MapPin, Phone,
+  Mail, FileText, Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -12,53 +12,80 @@ import { Badge } from '@/components/ui/badge';
 import { Modal } from '@/components/ui/modal';
 import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { formatCurrency, formatDate, getStatusColor, getStatusLabel } from '@/lib/utils';
+import { useAuth } from '@/hooks/use-auth';
+import { getJobs, updateJob, deleteJob } from '@/lib/database';
 import toast from 'react-hot-toast';
-
-type JobStatus = 'draft' | 'quoted' | 'in_progress' | 'completed' | 'invoiced' | 'paid';
-
-interface Job {
-  id: string;
-  title: string;
-  clientName: string;
-  clientEmail: string;
-  clientPhone: string;
-  address: string;
-  description: string;
-  status: JobStatus;
-  quoteAmount: number;
-  createdAt: string;
-}
-
-const mockJobs: Job[] = [
-  { id: '1', title: 'Kitchen Rewiring', clientName: 'Sarah Chen', clientEmail: 'sarah@email.com', clientPhone: '(555) 123-4567', address: '123 Oak St', description: 'Complete kitchen rewiring including new circuits for appliances.', status: 'completed', quoteAmount: 2400, createdAt: '2024-01-10' },
-  { id: '2', title: 'Panel Upgrade 200A', clientName: 'Mike Rodriguez', clientEmail: 'mike@email.com', clientPhone: '(555) 234-5678', address: '456 Pine Ave', description: 'Upgrade from 100A to 200A main panel.', status: 'invoiced', quoteAmount: 4500, createdAt: '2024-01-15' },
-  { id: '3', title: 'Bathroom Outlet Installation', clientName: 'James Walker', clientEmail: 'james@email.com', clientPhone: '(555) 345-6789', address: '789 Elm Blvd', description: 'Install 4 new GFCI outlets in master bathroom.', status: 'in_progress', quoteAmount: 850, createdAt: '2024-01-18' },
-  { id: '4', title: 'EV Charger Installation', clientName: 'Emily Davis', clientEmail: 'emily@email.com', clientPhone: '(555) 456-7890', address: '321 Maple Dr', description: 'Install Level 2 EV charger in garage.', status: 'quoted', quoteAmount: 1800, createdAt: '2024-01-20' },
-  { id: '5', title: 'Outdoor Lighting', clientName: 'Robert Kim', clientEmail: 'robert@email.com', clientPhone: '(555) 567-8901', address: '654 Cedar Ln', description: 'Install 8 outdoor LED flood lights with timer.', status: 'paid', quoteAmount: 1200, createdAt: '2024-01-05' },
-];
+import type { Job } from '@/types';
 
 const filters = ['All', 'Draft', 'Quoted', 'Active', 'Completed', 'Invoiced'];
 
 export default function JobsPage() {
+  const { user } = useAuth();
   const [activeFilter, setActiveFilter] = useState('All');
-  const [jobs, setJobs] = useState<Job[]>(mockJobs);
+  const [jobs, setJobs] = useState<Job[]>([]);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [showDetail, setShowDetail] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchJobs() {
+      if (!user?.$id) return;
+      try {
+        const result = await getJobs(user.$id);
+        setJobs(result.documents as unknown as Job[]);
+      } catch (error) {
+        console.error('Failed to fetch jobs:', error);
+        toast.error('Failed to load jobs');
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    fetchJobs();
+  }, [user?.$id]);
 
   const filtered = activeFilter === 'All' ? jobs
-    : activeFilter === 'Active' ? jobs.filter(j => j.status === 'in_progress')
+    : activeFilter === 'Active' ? jobs.filter(j => j.status === 'in_progress' || j.status === 'quoted')
     : jobs.filter(j => j.status === activeFilter.toLowerCase());
 
-  const handleDelete = (id: string) => {
-    setJobs(prev => prev.filter(j => j.id !== id));
-    setShowDetail(false);
-    toast.success('Job deleted');
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteJob(id);
+      setJobs(prev => prev.filter(j => j.$id !== id));
+      setShowDetail(false);
+      toast.success('Job deleted');
+    } catch {
+      toast.error('Failed to delete job');
+    }
   };
 
-  const handleStatusChange = (id: string, status: JobStatus) => {
-    setJobs(prev => prev.map(j => j.id === id ? { ...j, status } : j));
-    toast.success('Status updated');
+  const handleStatusChange = async (id: string, status: Job['status']) => {
+    try {
+      await updateJob(id, { status });
+      setJobs(prev => prev.map(j => j.$id === id ? { ...j, status } : j));
+      if (selectedJob?.$id === id) {
+        setSelectedJob(prev => prev ? { ...prev, status } : null);
+      }
+      toast.success('Status updated');
+    } catch {
+      toast.error('Failed to update status');
+    }
   };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="h-8 w-48 bg-neutral-200 dark:bg-neutral-800 rounded animate-pulse" />
+        <div className="flex gap-2">
+          {[1, 2, 3, 4, 5, 6].map(i => (
+            <div key={i} className="h-10 w-20 bg-neutral-200 dark:bg-neutral-800 rounded-lg animate-pulse" />
+          ))}
+        </div>
+        {[1, 2, 3].map(i => (
+          <div key={i} className="h-24 bg-neutral-200 dark:bg-neutral-800 rounded-xl animate-pulse" />
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -94,7 +121,7 @@ export default function JobsPage() {
 
       <div className="space-y-3">
         {filtered.map((job, i) => (
-          <ScrollAnimate key={job.id} delay={i * 0.05}>
+          <ScrollAnimate key={job.$id} delay={i * 0.05}>
             <Card
               className="hover:shadow-md transition-shadow cursor-pointer"
               onClick={() => { setSelectedJob(job); setShowDetail(true); }}
@@ -160,10 +187,10 @@ export default function JobsPage() {
             <div>
               <p className="text-sm text-neutral-500 mb-2">Update Status</p>
               <div className="flex flex-wrap gap-2">
-                {(['draft', 'quoted', 'in_progress', 'completed', 'invoiced', 'paid'] as JobStatus[]).map(status => (
+                {(['draft', 'quoted', 'in_progress', 'completed', 'invoiced', 'paid'] as Job['status'][]).map(status => (
                   <button
                     key={status}
-                    onClick={() => handleStatusChange(selectedJob.id, status)}
+                    onClick={() => handleStatusChange(selectedJob.$id, status)}
                     className={`text-xs px-3 py-1.5 rounded-lg border transition-colors ${
                       selectedJob.status === status
                         ? 'border-brand-500 bg-brand-500/10 text-brand-600'
@@ -180,7 +207,7 @@ export default function JobsPage() {
               <Link href="/invoices" className="flex-1">
                 <Button variant="secondary" className="w-full"><FileText className="h-4 w-4" /> Create Invoice</Button>
               </Link>
-              <Button variant="destructive" onClick={() => handleDelete(selectedJob.id)}>
+              <Button variant="destructive" onClick={() => handleDelete(selectedJob.$id)}>
                 <Trash2 className="h-4 w-4" /> Delete
               </Button>
             </div>

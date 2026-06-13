@@ -13,6 +13,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { Modal } from '@/components/ui/modal';
 import { useAuth } from '@/hooks/use-auth';
+import { updateUserName, updateUserPrefs } from '@/lib/auth';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 
@@ -46,8 +47,22 @@ export default function SettingsPage() {
     }
   }, [user]);
 
-  const handleSave = () => {
-    toast.success('Settings saved!');
+  const handleSave = async () => {
+    try {
+      if (userState.name && userState.name !== (user?.name || '')) {
+        await updateUserName(userState.name);
+      }
+      await updateUserPrefs({
+        businessName: userState.businessName,
+        trade: userState.trade as 'electrician' | 'plumber' | 'hvac' | 'general',
+        serviceArea: userState.serviceArea,
+        phone: userState.phone,
+      });
+      toast.success('Settings saved!');
+    } catch (error) {
+      console.error('Failed to save settings:', error);
+      toast.error('Failed to save settings');
+    }
   };
 
   return (

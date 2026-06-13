@@ -142,16 +142,20 @@ export async function updateQuote(quoteId: string, data: Partial<Quote>) {
 // ─── Invoices ────────────────────────────────────────────
 
 export async function createInvoice(data: {
-  jobId: string;
+  jobId?: string;
   userId: string;
   quoteId?: string;
-  items: LineItem[];
-  subtotal: number;
-  tax: number;
-  taxRate: number;
-  total: number;
-  status: Invoice['status'];
-  dueDate: string;
+  clientName?: string;
+  clientEmail?: string;
+  clientPhone?: string;
+  items?: LineItem[];
+  subtotal?: number;
+  tax?: number;
+  taxRate?: number;
+  amount?: number;
+  total?: number;
+  status?: Invoice['status'];
+  dueDate?: string;
   notes?: string;
 }) {
   return databases().createDocument(

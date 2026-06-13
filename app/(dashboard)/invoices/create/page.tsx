@@ -5,13 +5,15 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowLeft, Plus, Trash2, Save, Send,
-  Calendar, DollarSign,
+  Calendar,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollAnimate } from '@/components/ui/scroll-animate';
+import { useAuth } from '@/hooks/use-auth';
+import { createInvoice } from '@/lib/database';
 import { formatCurrency, generateId, calculateSubtotal, calculateTax } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
@@ -24,11 +26,13 @@ interface LineItem {
 
 export default function CreateInvoicePage() {
   const router = useRouter();
+  const { user } = useAuth();
   const [clientName, setClientName] = useState('');
   const [clientEmail, setClientEmail] = useState('');
   const [clientPhone, setClientPhone] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [notes, setNotes] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
   const [items, setItems] = useState<LineItem[]>([
     { id: generateId(), description: '', quantity: 1, unitPrice: 0 },
   ]);
@@ -51,13 +55,41 @@ export default function CreateInvoicePage() {
   const tax = calculateTax(subtotal);
   const total = subtotal + tax;
 
-  const handleSave = (status: 'draft' | 'sent') => {
+  const handleSave = async (status: 'draft' | 'sent') => {
     if (!clientName.trim()) {
       toast.error('Client name is required');
       return;
     }
-    toast.success(status === 'draft' ? 'Invoice saved as draft' : 'Invoice sent!');
-    router.push('/invoices');
+    if (!user?.$id) {
+      toast.error('You must be logged in');
+      return;
+    }
+    setIsSaving(true);
+    try {
+      await createInvoice({
+        userId: user.$id,
+        clientName,
+        clientEmail,
+        clientPhone,
+        amount: total,
+        status,
+        dueDate: dueDate || undefined,
+        items: items.map(item => ({
+          id: item.id,
+          description: item.description,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          total: item.quantity * item.unitPrice,
+        })),
+      });
+      toast.success(status === 'draft' ? 'Invoice saved as draft' : 'Invoice sent!');
+      router.push('/invoices');
+    } catch (error) {
+      console.error('Failed to create invoice:', error);
+      toast.error('Failed to save invoice');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -139,11 +171,11 @@ export default function CreateInvoicePage() {
 
       <ScrollAnimate delay={0.25}>
         <div className="flex gap-3">
-          <Button variant="secondary" onClick={() => handleSave('draft')} className="flex-1">
-            <Save className="h-4 w-4" /> Save as Draft
+          <Button variant="secondary" onClick={() => handleSave('draft')} className="flex-1" disabled={isSaving}>
+            <Save className="h-4 w-4" /> {isSaving ? 'Saving...' : 'Save as Draft'}
           </Button>
-          <Button onClick={() => handleSave('sent')} className="flex-1">
-            <Send className="h-4 w-4" /> Send Invoice
+          <Button onClick={() => handleSave('sent')} className="flex-1" disabled={isSaving}>
+            <Send className="h-4 w-4" /> {isSaving ? 'Sending...' : 'Send Invoice'}
           </Button>
         </div>
       </ScrollAnimate>
