@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, createElement } from 'react';
 
 type Theme = 'light' | 'dark';
 
@@ -51,7 +51,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
-  return ThemeContext.Provider({ value, children });
+  return createElement(ThemeContext.Provider, { value }, children);
 }
 
 export function useTheme() {

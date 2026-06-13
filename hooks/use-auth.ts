@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, createElement } from 'react';
 import { getAppwriteAccount } from '@/lib/appwrite';
 import type { User } from '@/types';
 
@@ -81,7 +81,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshUser,
   };
 
-  return AuthContext.Provider({ value, children });
+  return createElement(AuthContext.Provider, { value }, children);
 }
 
 export function useAuth() {
