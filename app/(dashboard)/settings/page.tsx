@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar } from '@/components/ui/avatar';
 import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { Modal } from '@/components/ui/modal';
+import { useAuth } from '@/hooks/use-auth';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 
@@ -26,17 +27,24 @@ const tabs = [
 ];
 
 export default function SettingsPage() {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<Tab>('profile');
-  const [user, setUser] = useState({ name: '', email: '', phone: '', businessName: '', trade: 'electrician', serviceArea: '' });
+  const [userState, setUserState] = useState({ name: '', email: '', phone: '', businessName: '', trade: 'electrician', serviceArea: '' });
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   useEffect(() => {
-    const auth = localStorage.getItem('mock-auth');
-    if (auth) {
-      const data = JSON.parse(auth);
-      setUser(prev => ({ ...prev, name: data.name || '', email: data.email || '', businessName: data.businessName || '', trade: data.trade || 'electrician', serviceArea: data.serviceArea || '', phone: data.phone || '' }));
+    if (user) {
+      setUserState(prev => ({
+        ...prev,
+        name: user.name || '',
+        email: user.email || '',
+        businessName: user.businessName || '',
+        trade: user.trade || 'electrician',
+        serviceArea: user.serviceArea || '',
+        phone: user.phone || '',
+      }));
     }
-  }, []);
+  }, [user]);
 
   const handleSave = () => {
     toast.success('Settings saved!');
@@ -74,16 +82,16 @@ export default function SettingsPage() {
             <div className="space-y-6">
               <h2 className="text-lg font-semibold text-neutral-900 dark:text-white">Profile</h2>
               <div className="flex items-center gap-4">
-                <Avatar name={user.name} size="lg" />
+                <Avatar name={userState.name} size="lg" />
                 <div>
                   <Button variant="secondary" size="sm"><Camera className="h-4 w-4 mr-1" /> Change Photo</Button>
                   <p className="text-xs text-neutral-400 mt-1">JPG, PNG. Max 2MB.</p>
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Input label="Full Name" value={user.name} onChange={e => setUser(p => ({ ...p, name: e.target.value }))} icon={<User className="h-4 w-4" />} />
-                <Input label="Email" value={user.email} onChange={e => setUser(p => ({ ...p, email: e.target.value }))} icon={<Mail className="h-4 w-4" />} disabled />
-                <Input label="Phone" value={user.phone} onChange={e => setUser(p => ({ ...p, phone: e.target.value }))} icon={<Phone className="h-4 w-4" />} />
+                <Input label="Full Name" value={userState.name} onChange={e => setUserState(p => ({ ...p, name: e.target.value }))} icon={<User className="h-4 w-4" />} />
+                <Input label="Email" value={userState.email} onChange={e => setUserState(p => ({ ...p, email: e.target.value }))} icon={<Mail className="h-4 w-4" />} disabled />
+                <Input label="Phone" value={userState.phone} onChange={e => setUserState(p => ({ ...p, phone: e.target.value }))} icon={<Phone className="h-4 w-4" />} />
               </div>
               <Button onClick={handleSave}><Save className="h-4 w-4 mr-1" /> Save Changes</Button>
             </div>
@@ -93,17 +101,17 @@ export default function SettingsPage() {
             <div className="space-y-6">
               <h2 className="text-lg font-semibold text-neutral-900 dark:text-white">Business Information</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Input label="Business Name" value={user.businessName} onChange={e => setUser(p => ({ ...p, businessName: e.target.value }))} icon={<Building2 className="h-4 w-4" />} />
+                <Input label="Business Name" value={userState.businessName} onChange={e => setUserState(p => ({ ...p, businessName: e.target.value }))} icon={<Building2 className="h-4 w-4" />} />
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Trade</label>
-                  <select value={user.trade} onChange={e => setUser(p => ({ ...p, trade: e.target.value }))} className="w-full h-10 px-3 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm text-neutral-900 dark:text-neutral-100">
+                  <select value={userState.trade} onChange={e => setUserState(p => ({ ...p, trade: e.target.value }))} className="w-full h-10 px-3 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm text-neutral-900 dark:text-neutral-100">
                     <option value="electrician">Electrician</option>
                     <option value="plumber">Plumber</option>
                     <option value="hvac">HVAC</option>
                     <option value="general">General Contractor</option>
                   </select>
                 </div>
-                <Input label="Service Area" value={user.serviceArea} onChange={e => setUser(p => ({ ...p, serviceArea: e.target.value }))} icon={<MapPin className="h-4 w-4" />} />
+                <Input label="Service Area" value={userState.serviceArea} onChange={e => setUserState(p => ({ ...p, serviceArea: e.target.value }))} icon={<MapPin className="h-4 w-4" />} />
               </div>
               <Button onClick={handleSave}><Save className="h-4 w-4 mr-1" /> Save Changes</Button>
             </div>

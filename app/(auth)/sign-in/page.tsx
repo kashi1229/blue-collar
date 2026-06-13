@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/hooks/use-auth';
 import toast from 'react-hot-toast';
 
 const signInSchema = z.object({
@@ -20,6 +21,7 @@ type SignInFormData = z.infer<typeof signInSchema>;
 
 export default function SignInPage() {
   const router = useRouter();
+  const { login } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -34,16 +36,9 @@ export default function SignInPage() {
   const onSubmit = async (data: SignInFormData) => {
     setIsLoading(true);
     try {
-      // Mock auth for demo - in production, use Appwrite
-      if (data.email && data.password) {
-        localStorage.setItem('mock-auth', JSON.stringify({
-          email: data.email,
-          name: data.email.split('@')[0],
-          loginTime: new Date().toISOString(),
-        }));
-        toast.success('Welcome back!');
-        router.push('/dashboard');
-      }
+      await login(data.email, data.password);
+      toast.success('Welcome back!');
+      router.push('/dashboard');
     } catch {
       toast.error('Invalid email or password');
     } finally {

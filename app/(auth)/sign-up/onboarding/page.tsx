@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Zap, Wrench, Thermometer, HardHat, ChevronRight, Building2, Phone, MapPin, Calendar, CheckCircle2 } from 'lucide-react';
+import { Zap, Wrench, Thermometer, HardHat, ChevronRight, Building2, Phone, MapPin, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { useAuth } from '@/hooks/use-auth';
+import { updateUserPrefs } from '@/lib/auth';
 import toast from 'react-hot-toast';
 
 const trades = [
@@ -27,6 +28,7 @@ const experienceLevels = [
 
 export default function OnboardingPage() {
   const router = useRouter();
+  const { user, refreshUser } = useAuth();
   const [step, setStep] = useState(1);
   const [selectedTrade, setSelectedTrade] = useState<string>('');
   const [businessName, setBusinessName] = useState('');
@@ -34,21 +36,22 @@ export default function OnboardingPage() {
   const [serviceArea, setServiceArea] = useState('');
   const [experience, setExperience] = useState('');
 
-  const handleComplete = () => {
-    const prefs = {
-      trade: selectedTrade || 'electrician',
-      businessName,
-      phone,
-      serviceArea,
-      experience,
-      onboardingComplete: true,
-    };
-    localStorage.setItem('mock-auth', JSON.stringify({
-      ...JSON.parse(localStorage.getItem('mock-auth') || '{}'),
-      ...prefs,
-    }));
-    toast.success('Welcome to Blue-Collar AI!');
-    router.push('/dashboard');
+  const handleComplete = async () => {
+    try {
+      if (user) {
+        await updateUserPrefs({
+          trade: (selectedTrade || 'electrician') as 'electrician' | 'plumber' | 'hvac' | 'general',
+          businessName,
+          phone,
+          serviceArea,
+        });
+        await refreshUser();
+      }
+      toast.success('Welcome to Blue-Collar AI!');
+      router.push('/dashboard');
+    } catch {
+      toast.error('Failed to save setup. Please try again.');
+    }
   };
 
   return (

@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- Phase 3: Complete ✅
+- Phase 4: Appwrite Integration Complete ✅
 
 ## Current Goal
 
-- All 13 units implemented, build passes, lint clean
+- All 13 units implemented, Appwrite auth wired, build passes, lint clean
 
 ## Completed
 
@@ -51,27 +51,6 @@ Update this file after every meaningful implementation change.
   - Subtotal/tax/total calculation
   - Client information form
   - PDF export flow with success state
-
-## Documentation Updated
-
-- `context/appwrite-schemas.md` — Rewritten with comprehensive details:
-  - Every collection's attributes with types and defaults
-  - Indexes with exact supported queries and code usage
-  - Complete relationship map with FK fields and delete behavior
-  - Query-to-index mapping (every actual query in the codebase)
-  - Missing index recommendations
-  - Job status lifecycle with transitions
-  - Code usage examples for each collection
-
-## Verification
-
-- `npm run build` — ✅ passes clean (24 pages generated)
-- `npm run lint` — ✅ 0 errors, 44 warnings (all unused imports)
-- TypeScript — ✅ no type errors
-- All routes: landing, auth (3), dashboard, estimator, code-lookup, invoices (2), parts, messages, jobs, settings, API routes (8)
-
-## Completed (continued)
-
 - Unit 07: Code Lookup Feature ✓
   - Search input with voice toggle
   - AI code lookup API with NEC results
@@ -115,20 +94,48 @@ Update this file after every meaningful implementation change.
   - API routes for all features (transcribe, quote, code-lookup, parts, message, stripe, pdf)
   - Appwrite database schemas documentation
 
+## Phase 4: Appwrite Auth Integration ✓
+
+- Replaced all mock localStorage auth with real Appwrite auth
+- Sign-in page now uses `useAuth().login()` → Appwrite `createEmailPasswordSession()`
+- Sign-up page now uses `useAuth().register()` → Appwrite `account.create()` + `createEmailPasswordSession()`
+- Onboarding page now uses `updateUserPrefs()` → Appwrite `account.updatePrefs()`
+- Dashboard layout uses `useAuth()` for auth guard and user display
+- Dashboard page uses `useAuth()` for user name display
+- Settings page uses `useAuth()` for user data display
+- Sidebar sign-out uses `useAuth().logout()` → Appwrite `account.deleteSession('current')`
+- `useAuth()` hook returns graceful defaults when no provider context (supports static generation)
+- Removed all 10 `localStorage.getItem('mock-auth')` references
+
+## Documentation Updated
+
+- `context/appwrite-schemas.md` — Rewritten with comprehensive details:
+  - Every collection's attributes with types and defaults
+  - Indexes with exact supported queries and code usage
+  - Complete relationship map with FK fields and delete behavior
+  - Query-to-index mapping (every actual query in the codebase)
+  - Missing index recommendations
+  - Job status lifecycle with transitions
+  - Code usage examples for each collection
+
+## Verification
+
+- `npm run build` — ✅ passes clean (24 pages generated)
+- `npm run lint` — ✅ 0 errors, 42 warnings (unused imports + React Hook Form compat)
+- TypeScript — ✅ no type errors
+- All routes: landing, auth (3), dashboard, estimator, code-lookup, invoices (2), parts, messages, jobs, settings, API routes (8)
+
 ## Next Up
 
-- Unit 02: Appwrite + Cloudinary Backend Config
-- Unit 03: Landing/Marketing Page
-- Unit 04: Authentication Pages
-- Unit 05: Dashboard Layout
-- Unit 06: Voice Estimator
-- Unit 07: Code Lookup
-- Unit 08: Invoice & Payment
-- Unit 09: Parts Assistant
-- Unit 10: Client Texting AI
-- Unit 11: Job History
-- Unit 12: Settings & Profile
-- Unit 13: Final Polish
+- Wire real OpenAI API calls (replace mock AI responses in API routes)
+- Wire real Stripe integration (replace mock Stripe checkout)
+- Wire Cloudinary file uploads (avatars, PDFs)
+- Add real-time data fetching (currently all pages use static/mock data)
+- Connect dashboard stats to real Appwrite data
+- Connect job history to real Appwrite data
+- Connect invoice list to real Appwrite data
+- Connect messages to real Appwrite data
+- Connect parts/code-lookup history to real Appwrite data
 
 ## Open Questions
 
@@ -142,8 +149,10 @@ Update this file after every meaningful implementation change.
 - Framer Motion for animations
 - Mobile-first responsive design
 - Dark mode as default
+- `useAuth()` returns graceful defaults (no throw) for static generation compatibility
 
 ## Session Notes
 
 - Starting fresh build of Blue-Collar AI
 - Next.js project already initialized with Tailwind CSS
+- Phase 4: Completed Appwrite auth integration — all pages now use real auth

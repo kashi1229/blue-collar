@@ -1,6 +1,5 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import Link from 'next/link';
 
 import {
@@ -12,6 +11,7 @@ import { Button } from '@/components/ui/button';
 
 import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { formatCurrency, formatRelativeTime } from '@/lib/utils';
+import { useAuth } from '@/hooks/use-auth';
 
 const stats = [
   { label: 'Total Jobs', value: '24', change: '+3 this week', icon: Briefcase, color: 'text-blue-500', bg: 'bg-blue-500/10' },
@@ -35,12 +35,7 @@ const quickActions = [
 ];
 
 export default function DashboardPage() {
-  const [user, setUser] = useState<{ name: string } | null>(null);
-
-  useEffect(() => {
-    const auth = localStorage.getItem('mock-auth');
-    if (auth) setUser(JSON.parse(auth));
-  }, []);
+  const { user } = useAuth();
 
   const firstName = user?.name?.split(' ')[0] || 'there';
 

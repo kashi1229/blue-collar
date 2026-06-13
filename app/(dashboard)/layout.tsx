@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter, usePathname } from 'next/navigation';
 
 import {
   LayoutDashboard, Mic, Search, FileText, Package,
@@ -13,6 +13,7 @@ import {
 import { Avatar } from '@/components/ui/avatar';
 
 import { useTheme } from '@/components/theme-provider';
+import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
 
 const navItems = [
@@ -36,12 +37,7 @@ const bottomNavItems = [
 function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
-  const [user, setUser] = useState<{ name: string; email: string } | null>(null);
-
-  useEffect(() => {
-    const auth = localStorage.getItem('mock-auth');
-    if (auth) setUser(JSON.parse(auth));
-  }, []);
+  const { user, logout } = useAuth();
 
   return (
     <>
@@ -121,10 +117,7 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
           </div>
 
           <button
-            onClick={() => {
-              localStorage.removeItem('mock-auth');
-              window.location.href = '/';
-            }}
+            onClick={() => { logout(); window.location.href = '/'; }}
             className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-neutral-400 hover:text-red-400 hover:bg-neutral-800/50 w-full transition-colors"
           >
             <LogOut className="h-5 w-5" />
@@ -139,12 +132,7 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
 function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
-  const [user, setUser] = useState<{ name: string } | null>(null);
-
-  useEffect(() => {
-    const auth = localStorage.getItem('mock-auth');
-    if (auth) setUser(JSON.parse(auth));
-  }, []);
+  const { user } = useAuth();
 
   const pageTitle = navItems.find(item =>
     pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href))
@@ -221,30 +209,23 @@ export default function DashboardLayout({
 }: {
   readonly children: React.ReactNode;
 }) {
+  const { isAuthenticated, isLoading } = useAuth();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [isAuth, setIsAuth] = useState(false);
-  const [checking, setChecking] = useState(true);
 
   useEffect(() => {
-    const auth = localStorage.getItem('mock-auth');
-    if (auth) {
-      setIsAuth(true);
-    } else {
+    if (!isLoading && !isAuthenticated) {
       router.push('/sign-in');
     }
-    setChecking(false);
-  }, [router]);
+  }, [isAuthenticated, isLoading, router]);
 
-  if (checking) {
+  if (isLoading || !isAuthenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-white dark:bg-neutral-950">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-neutral-300 dark:border-neutral-700 border-t-brand-500" />
       </div>
     );
   }
-
-  if (!isAuth) return null;
 
   return (
     <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950">

@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { Mail, Lock, Eye, EyeOff, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/hooks/use-auth';
 import toast from 'react-hot-toast';
 
 const signUpSchema = z.object({
@@ -30,6 +31,7 @@ type SignUpFormData = z.infer<typeof signUpSchema>;
 
 export default function SignUpPage() {
   const router = useRouter();
+  const { register: registerUser } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -61,11 +63,7 @@ export default function SignUpPage() {
   const onSubmit = async (data: SignUpFormData) => {
     setIsLoading(true);
     try {
-      localStorage.setItem('mock-auth', JSON.stringify({
-        email: data.email,
-        name: data.name,
-        loginTime: new Date().toISOString(),
-      }));
+      await registerUser(data.email, data.password, data.name);
       toast.success('Account created! Let\'s set up your business.');
       router.push('/sign-up/onboarding');
     } catch {
