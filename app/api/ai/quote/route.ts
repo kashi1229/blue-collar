@@ -42,7 +42,9 @@ export async function POST(request: NextRequest) {
     }
 
     // 4. Generate quote with AI
+    console.log('[Quote API] Transcription received:', transcription.slice(0, 200));
     const result = await generateQuote(transcription.trim());
+    console.log('[Quote API] AI response:', JSON.stringify(result, null, 2).slice(0, 500));
 
     // 5. Validate AI response structure
     if (!result.title || !Array.isArray(result.items)) {

@@ -88,6 +88,7 @@ export function useVoice(): UseVoiceReturn {
   const animationRef = useRef<number | null>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const finalTranscriptRef = useRef('');
+  const speechFailedRef = useRef(false);
 
   // Check browser support for speech recognition
   const isSpeechSupported = typeof window !== 'undefined' &&
@@ -139,15 +140,41 @@ export function useVoice(): UseVoiceReturn {
       };
 
       recognition.onerror = (event: Event & { error: string }) => {
-        // Only log non-trivial errors
-        if (event.error !== 'no-speech' && event.error !== 'aborted') {
-          console.warn('Speech recognition error:', event.error);
+        const err = event.error;
+
+        // 'no-speech' and 'aborted' are expected — not real errors
+        if (err === 'no-speech' || err === 'aborted') return;
+
+        // Network error: Google speech servers unreachable (firewall, region, offline)
+        if (err === 'network') {
+          console.warn('Speech recognition: network error — Google servers unreachable. Will fall back to local Whisper.');
+          speechFailedRef.current = true;
+          setError('Speech recognition unavailable (network). Recording still works — transcription will use local processing.');
+          return;
         }
+
+        // 'not-allowed': microphone permission denied
+        if (err === 'not-allowed') {
+          setError('Microphone access denied. Please allow microphone access in your browser settings.');
+          speechFailedRef.current = true;
+          return;
+        }
+
+        // 'audio-capture': no microphone found
+        if (err === 'audio-capture') {
+          setError('No microphone found. Please connect a microphone.');
+          speechFailedRef.current = true;
+          return;
+        }
+
+        // Other errors
+        console.warn('Speech recognition error:', err);
+        speechFailedRef.current = true;
       };
 
       recognition.onend = () => {
-        // Restart if still recording (continuous mode)
-        if (recognitionRef.current && isRecording) {
+        // Restart if still recording AND speech recognition hasn't failed
+        if (recognitionRef.current && isRecording && !speechFailedRef.current) {
           try {
             recognition.start();
           } catch {
@@ -177,6 +204,7 @@ export function useVoice(): UseVoiceReturn {
   const startRecording = useCallback(async () => {
     try {
       setError(null);
+      speechFailedRef.current = false;
       finalTranscriptRef.current = '';
       setTranscript('');
       setInterimTranscript('');

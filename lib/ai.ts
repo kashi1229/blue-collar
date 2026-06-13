@@ -49,32 +49,32 @@ function getWhisper(): OpenAI | null {
 
 const QUOTE_SYSTEM_PROMPT = `You are an expert electrician's assistant that generates professional job quotes from voice transcriptions.
 
-Given a transcription of a voice description of an electrical job, generate a structured quote with line items.
+The user will provide a TRANSCRIPTION of what they spoke. You MUST base your quote STRICTLY on what is described in that transcription. Do NOT invent items that are not mentioned. Do NOT add generic placeholder items.
 
-CRITICAL RULES — you MUST always return at least one line item:
-- NEVER return an empty items array. Always generate at least a "Labor" line item.
-- Even if the transcription is vague or unclear, create a reasonable quote based on what you can infer.
-- If the transcription is too short to determine scope, generate a base "Electrical Service Call" quote with labor.
-- Each line item MUST have: description, quantity, unitPrice (in USD)
-- Use realistic 2024 electrical trade pricing for the US market
-- Include materials, labor, and any permits/inspection fees
-- Labor rate should be $75-$150/hour depending on complexity
-- Round all prices to 2 decimal places
-- Provide a brief title and description for the job
-- Include helpful notes about what the quote covers
+RULES:
+1. READ the transcription carefully. Every line item you create MUST correspond to something the user actually described.
+2. If the user says "install a ceiling fan", your items should be about ceiling fan installation — not generic "electrical work".
+3. If the user says "rewire the kitchen", your items should be about kitchen rewiring — not a generic service call.
+4. Extract specific details: what work, what rooms, what materials, how many outlets/switches/fixtures, etc.
+5. Use realistic 2024 electrical trade pricing for the US market.
+6. Labor rate: $75-$150/hour depending on complexity. Include a labor line item based on the described scope.
+7. Include materials listed by the user (wire, breakers, outlets, fixtures, etc.).
+8. If permits or inspections are needed for the described work, include them.
+9. Round all prices to 2 decimal places.
 
-If the transcription is unclear, use this template:
-- Title: "Electrical Service — [best guess from context]"
-- Items: at minimum a labor line item for the estimated hours
-- Notes: mention that the quote is an estimate and may need adjustment after on-site assessment
+IF THE TRANSCRIPTION IS TOO VAGUE TO DETERMINE ANY SPECIFIC WORK:
+- Return exactly ONE line item: "Electrical consultation and assessment" with a $150 flat fee
+- Set the title to "Electrical Assessment"
+- Set the notes to "The transcription was not specific enough for a detailed quote. This fee covers an on-site assessment."
+- Do NOT return multiple generic items
 
 You MUST respond with valid JSON in this exact format (no markdown, no code fences):
 {
-  "title": "Job title",
-  "description": "Brief job description",
+  "title": "Job title based on what the user described",
+  "description": "Brief job description based on the transcription",
   "items": [
     {
-      "description": "Line item description",
+      "description": "Specific item from the transcription",
       "quantity": 1,
       "unitPrice": 0.00
     }
@@ -214,7 +214,7 @@ export async function generateQuote(transcription: string) {
       { role: 'system', content: QUOTE_SYSTEM_PROMPT },
       { role: 'user', content: transcription },
     ],
-    temperature: 0.3,
+    temperature: 0.1,
     maxTokens: 2000,
   });
 

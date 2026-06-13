@@ -9,6 +9,8 @@ Update this file after every meaningful implementation change.
 - Phase 9: Local Whisper Integration ✅
 - Phase 10: Auth Fix — Session Header ✅
 - Phase 11: Quote Generation Robustness ✅
+- Phase 12: Accurate Quotes + Review Step ✅
+- Phase 13: Speech Recognition Network Error Fix ✅
 
 ## Current Goal
 
@@ -345,3 +347,16 @@ Update this file after every meaningful implementation change.
   - **Fix 1:** Updated `QUOTE_SYSTEM_PROMPT` in `lib/ai.ts` — now explicitly instructs AI to ALWAYS return at least one line item, even for vague inputs. Added fallback template for unclear transcriptions.
   - **Fix 2:** Updated `app/api/ai/quote/route.ts` — separated "invalid structure" (500) from "empty items" (422) validation. Returns clear user-facing message with `empty: true` flag.
   - **Fix 3:** Updated estimator page — handles 422 empty items with a helpful toast message guiding user to provide more detail (6s duration). Returns to record step instead of crashing.
+- **Phase 12: Accurate Quotes + Review Step Complete:**
+  - **Problem:** AI generated dummy/generic quotes instead of ones based on the actual transcription
+  - **Root cause:** Previous prompt instructed AI to "always return at least one item" and "create reasonable quote even if vague" — this caused AI to invent items not in the transcription
+  - **Fix 1:** Rewrote `QUOTE_SYSTEM_PROMPT` — now strictly instructs AI to base quotes ONLY on what the user actually described. Each line item MUST correspond to something in the transcription. Removed "always return items" instruction. Added fallback: if transcription is too vague, return exactly ONE "Electrical consultation" item at $150.
+  - **Fix 2:** Lowered temperature from 0.3 to 0.1 for more deterministic, faithful responses
+  - **Fix 3:** Added logging to API route (`[Quote API]`) to see actual transcription and AI response for debugging
+  - **Fix 4:** Added REVIEW step to estimator UX — after recording, user sees their transcription in an editable textarea BEFORE the AI generates the quote. User can verify/edit, then click "Generate Quote". Steps: Record → Review → Quote → Export (was: Record → Transcribe → Quote → Export)
+- **Phase 13: Speech Recognition Network Error Fix Complete:**
+  - **Problem:** Web Speech API returned `network` error when Google's speech servers were unreachable (firewall, region block, connectivity issue). Error was silently logged but never surfaced to the user.
+  - **Fix 1:** Updated `hooks/use-voice.ts` error handler — now sets `error` state with user-friendly message for network/not-allowed/audio-capture errors. Sets `speechFailedRef` to stop endless restart attempts.
+  - **Fix 2:** Updated `onend` handler — stops restarting recognition after a failure (prevents spam of network errors)
+  - **Fix 3:** Updated estimator `handleStopRecording` — when Web Speech API transcript is empty (due to network error or any other reason), ALWAYS tries local Whisper fallback. Previously it only tried Whisper when `isSpeechSupported` was false.
+  - **Result:** Recording always works. If Web Speech API fails → local Whisper transcribes in-browser → quote generated from actual speech.

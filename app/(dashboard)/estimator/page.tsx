@@ -20,7 +20,7 @@ import { createJob, createQuote } from '@/lib/database';
 import { cn, formatCurrency, generateId, calculateSubtotal, calculateTax } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
-type Step = 'record' | 'transcribe' | 'quote' | 'export';
+type Step = 'record' | 'transcribe' | 'review' | 'quote' | 'export';
 
 interface LineItem {
   id: string;
@@ -81,23 +81,17 @@ export default function EstimatorPage() {
     if (recording) {
       setStep('transcribe');
 
-      // Try Web Speech API transcript first, fall back to Whisper
+      // Try Web Speech API transcript first
       let finalText = transcript.trim();
 
-      if (!finalText && isSpeechSupported) {
-        // Web Speech API was available but didn't capture anything
-        toast.error('No speech detected. Please try again or type your description.');
-        setStep('record');
-        return;
-      }
-
-      if (!finalText && !isSpeechSupported) {
-        // Web Speech API not supported — try Whisper fallback
+      // If Web Speech API didn't produce text (network error, unsupported, no speech),
+      // always try local Whisper as fallback
+      if (!finalText) {
         try {
           finalText = await transcribeWithWhisper(recording.blob);
         } catch (whisperErr) {
           console.error('Whisper fallback failed:', whisperErr);
-          toast.error('Speech recognition not available. Please type your job description instead.');
+          toast.error('Transcription failed. Please type your job description instead.');
           setStep('record');
           return;
         }
@@ -109,47 +103,61 @@ export default function EstimatorPage() {
         return;
       }
 
+      // Show transcription for user review BEFORE sending to AI
       setTranscription(finalText);
+      setStep('review');
+    }
+  };
 
-      // Send to AI for quote generation
-      try {
-        const response = await authFetch('/api/ai/quote', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ transcription: finalText }),
-        });
+  const handleGenerateQuote = async () => {
+    if (!transcription.trim()) {
+      toast.error('Please enter a job description.');
+      return;
+    }
 
-        const data = await response.json();
+    if (transcription.trim().length < 10) {
+      toast.error('Description is too short. Please provide more detail about the job.');
+      return;
+    }
 
-        if (!response.ok) {
-          // 422 = AI couldn't determine scope from the transcription
-          if (response.status === 422 && data.empty) {
-            toast.error(
-              'Could not generate a quote. Please describe the job in more detail — include what work needs to be done, materials, and scope.',
-              { duration: 6000 }
-            );
-            setStep('record');
-            return;
-          }
-          throw new Error(data.error || 'Failed to generate quote');
+    setStep('transcribe');
+
+    try {
+      const response = await authFetch('/api/ai/quote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transcription: transcription.trim() }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        if (response.status === 422 && data.empty) {
+          toast.error(
+            'Could not generate a quote. Please describe the job in more detail — include what work needs to be done, materials, and scope.',
+            { duration: 6000 }
+          );
+          setStep('review');
+          return;
         }
-
-        if (data.data?.items) {
-          setQuoteItems(data.data.items.map((item: { description: string; quantity: number; unitPrice: number }) => ({
-            ...item,
-            id: generateId(),
-          })));
-          if (data.data.notes) setNotes(data.data.notes);
-          toast.success('Quote generated successfully!');
-          setStep('quote');
-        } else {
-          throw new Error('Invalid quote response');
-        }
-      } catch (err) {
-        console.error('Quote generation error:', err);
-        toast.error(err instanceof Error ? err.message : 'Failed to generate quote. Please try again.');
-        setStep('record');
+        throw new Error(data.error || 'Failed to generate quote');
       }
+
+      if (data.data?.items) {
+        setQuoteItems(data.data.items.map((item: { description: string; quantity: number; unitPrice: number }) => ({
+          ...item,
+          id: generateId(),
+        })));
+        if (data.data.notes) setNotes(data.data.notes);
+        toast.success('Quote generated successfully!');
+        setStep('quote');
+      } else {
+        throw new Error('Invalid quote response');
+      }
+    } catch (err) {
+      console.error('Quote generation error:', err);
+      toast.error(err instanceof Error ? err.message : 'Failed to generate quote. Please try again.');
+      setStep('review');
     }
   };
 
@@ -239,20 +247,20 @@ export default function EstimatorPage() {
 
       <ScrollAnimate delay={0.1}>
         <div className="flex items-center gap-2 mb-6">
-          {(['record', 'transcribe', 'quote', 'export'] as Step[]).map((s, i) => (
+          {(['record', 'review', 'quote', 'export'] as Step[]).map((s, i) => (
             <div key={s} className="flex items-center">
               <div className={cn(
                 'h-8 w-8 rounded-full flex items-center justify-center text-xs font-medium transition-colors',
                 step === s ? 'bg-brand-500 text-white' :
-                (['record', 'transcribe', 'quote', 'export'].indexOf(step) > i)
+                (['record', 'review', 'quote', 'export'].indexOf(step) > i)
                   ? 'bg-green-500 text-white' : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-500'
               )}>
-                {(['record', 'transcribe', 'quote', 'export'].indexOf(step) > i)
+                {(['record', 'review', 'quote', 'export'].indexOf(step) > i)
                   ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
               </div>
               {i < 3 && <div className={cn(
                 'w-12 h-0.5 mx-1',
-                (['record', 'transcribe', 'quote', 'export'].indexOf(step) > i)
+                (['record', 'review', 'quote', 'export'].indexOf(step) > i)
                   ? 'bg-green-500' : 'bg-neutral-200 dark:bg-neutral-800'
               )} />}
             </div>
@@ -260,7 +268,7 @@ export default function EstimatorPage() {
           <div className="flex gap-2 ml-auto text-xs text-neutral-500">
             <span>Record</span>
             <span>→</span>
-            <span>Transcribe</span>
+            <span>Review</span>
             <span>→</span>
             <span>Quote</span>
             <span>→</span>
@@ -378,6 +386,62 @@ export default function EstimatorPage() {
                 AI is analyzing your description and creating line items
               </p>
             </Card>
+          </motion.div>
+        )}
+
+        {step === 'review' && (
+          <motion.div
+            key="review"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="space-y-6"
+          >
+            <Card>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-semibold text-neutral-900 dark:text-white flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-brand-500" />
+                  Your Transcription
+                </h3>
+                <Button variant="ghost" size="sm" onClick={() => setStep('record')}>
+                  <RotateCcw className="h-4 w-4" />
+                  Re-record
+                </Button>
+              </div>
+              <p className="text-sm text-neutral-500 mb-3">
+                Review and edit your description below, then tap &quot;Generate Quote&quot;.
+              </p>
+              <Textarea
+                value={transcription}
+                onChange={e => setTranscription(e.target.value)}
+                placeholder="Describe the electrical job in detail — what work needs to be done, which rooms, what materials, etc."
+                className="text-sm min-h-[120px]"
+              />
+              <div className="mt-3 flex items-center justify-between">
+                <p className="text-xs text-neutral-400">
+                  {transcription.length} characters
+                </p>
+                <p className="text-xs text-neutral-400">
+                  {transcription.trim().length < 10 ? 'Need at least 10 characters' : 'Ready to generate'}
+                </p>
+              </div>
+            </Card>
+
+            <div className="flex gap-3">
+              <Button variant="secondary" onClick={() => setStep('record')} className="flex-1">
+                <RotateCcw className="h-4 w-4" />
+                Start Over
+              </Button>
+              <Button
+                onClick={handleGenerateQuote}
+                className="flex-1"
+                disabled={transcription.trim().length < 10}
+              >
+                <Sparkles className="h-4 w-4" />
+                Generate Quote
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
           </motion.div>
         )}
 
