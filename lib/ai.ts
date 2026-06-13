@@ -176,33 +176,57 @@ async function chatCompletion(params: {
     max_tokens: params.maxTokens ?? 2000,
   };
 
-  try {
-    const completion = await client.chat.completions.create({
-      ...baseParams,
-      model: ZEN_PRIMARY_MODEL,
-    });
-
-    const content = completion.choices[0]?.message?.content;
-    if (!content) throw new Error('Empty response from primary model');
-    return content;
-  } catch (primaryErr: unknown) {
-    // If primary model fails, try fallback
-    const errMsg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
-    console.warn(`Primary model (${ZEN_PRIMARY_MODEL}) failed: ${errMsg}. Trying fallback...`);
-
+  // Try primary model with one retry
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const completion = await client.chat.completions.create({
         ...baseParams,
-        model: ZEN_FALLBACK_MODEL,
+        model: ZEN_PRIMARY_MODEL,
       });
 
       const content = completion.choices[0]?.message?.content;
-      if (!content) throw new Error('Empty response from fallback model');
-      return content;
-    } catch (fallbackErr) {
-      console.error(`Fallback model (${ZEN_FALLBACK_MODEL}) also failed:`, fallbackErr);
-      throw primaryErr; // Throw the original error
+      if (content && content.trim().length > 0) {
+        return content;
+      }
+
+      // Empty response — log for debugging, retry once
+      console.warn(`[AI] Primary model returned empty (attempt ${attempt + 1}). Response:`, JSON.stringify(completion).slice(0, 500));
+      if (attempt === 0) {
+        await new Promise(r => setTimeout(r, 1000)); // Wait 1s before retry
+        continue;
+      }
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      console.warn(`[AI] Primary model error (attempt ${attempt + 1}):`, errMsg);
+      if (attempt === 0) {
+        await new Promise(r => setTimeout(r, 1000));
+        continue;
+      }
+      // Both attempts failed — fall through to fallback
+      break;
     }
+  }
+
+  // Try fallback model
+  console.warn(`[AI] Trying fallback model (${ZEN_FALLBACK_MODEL})...`);
+  try {
+    const completion = await client.chat.completions.create({
+      ...baseParams,
+      model: ZEN_FALLBACK_MODEL,
+    });
+
+    const content = completion.choices[0]?.message?.content;
+    if (content && content.trim().length > 0) {
+      return content;
+    }
+
+    console.warn(`[AI] Fallback model also returned empty. Response:`, JSON.stringify(completion).slice(0, 500));
+    throw new Error('AI service returned an empty response. Please try again in a moment.');
+  } catch (err: unknown) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    if (errMsg.includes('AI service returned')) throw err;
+    console.error(`[AI] Fallback model error:`, errMsg);
+    throw new Error('AI service is temporarily unavailable. Please try again in a moment.');
   }
 }
 
