@@ -15,6 +15,7 @@ Update this file after every meaningful implementation change.
 - Phase 15: Code Lookup — Real AI + Edge Cases ✅
 - Phase 16: Production-Grade Whisper (WebGPU + Preload) ✅
 - Phase 17: Code Lookup Voice Transcription Fix ✅
+- Phase 18: Invoice Feature — Production Grade ✅
 
 ## Current Goal
 
@@ -420,3 +421,22 @@ Update this file after every meaningful implementation change.
   - **Fix 3:** Added visual feedback UI — animated recording indicator (pulsing red dot + "Recording" label + live transcript preview), voice status indicator (spinner + status text), mic button shows spinner during transcription, search/recording buttons disabled during voice operations.
   - **Fix 4:** Removed unused `AlertCircle` import (lint clean).
   - **Result:** Code lookup voice transcription is now production-grade: clear status feedback at every step, graceful error handling with user-friendly messages, no silent failures, no race conditions. Build clean, lint 0 errors.
+- **Phase 18: Invoice Feature — Production Grade Complete:**
+  - **Problem:** Invoice feature had multiple gaps: no delete function, mock Stripe checkout, fragile invoice numbers, no void status, no status guards, missing subtotal/tax in detail view, no delete confirmation.
+  - **Fix 1:** Added `deleteInvoice()` to `lib/database.ts` — deletes invoice document from Appwrite.
+  - **Fix 2:** Rewrote `app/(dashboard)/invoices/page.tsx`:
+    - Invoice numbers now use `INV-{id.slice(-8).toUpperCase()}` (stable, no date dependency)
+    - **Delete:** Only draft invoices can be deleted. Confirmation modal with warning icon before delete.
+    - **Void:** Sent/paid invoices can be voided (not deleted) — preserves audit trail per architecture spec.
+    - **Status guards:** `canSend`, `canDelete`, `canPay`, `canVoid` functions enforce rules: draft→send/delete, sent→pay/void, paid→void, overdue→pay.
+    - **Real Stripe checkout:** `handleStripeCheckout` calls `/api/stripe/checkout` with invoice ID, opens checkout URL in new tab.
+    - **Loading states:** Per-button `actionId` loading spinners prevent double-clicks.
+    - **Detail modal:** Shows subtotal, tax (with rate %), total, created date, due date, paid date, Stripe payment ID.
+    - **All actions in modal:** Send, Pay with Stripe, Mark Paid, Void, Delete, Download PDF.
+  - **Fix 3:** Rewrote `app/(dashboard)/invoices/create/page.tsx`:
+    - **Validation:** Client name required, at least one valid item required (description + qty + price).
+    - **Defaults:** Due date defaults to 30 days from now if not set.
+    - **Edge cases:** Filters out empty items before saving, quantity min 1, price min 0, quantity/price disabled states.
+    - **Buttons disabled:** Save/Send buttons disabled when client name empty or no valid items.
+    - **Proper fields:** Saves subtotal, tax, taxRate (0.08) to Appwrite.
+  - **Verification:** Build clean (24 pages), lint 0 errors.

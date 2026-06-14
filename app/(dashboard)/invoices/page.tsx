@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
   FileText, Plus, Send,
   Download, CheckCircle2, CreditCard,
+  Trash2, Ban, Loader2, AlertTriangle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -13,7 +14,8 @@ import { Modal } from '@/components/ui/modal';
 import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { formatCurrency, formatDate, getStatusColor, getStatusLabel } from '@/lib/utils';
 import { useAuth } from '@/hooks/use-auth';
-import { getInvoices, updateInvoice } from '@/lib/database';
+import { getInvoices, updateInvoice, deleteInvoice } from '@/lib/database';
+import { authFetch } from '@/lib/auth-fetch';
 import toast from 'react-hot-toast';
 import type { Invoice } from '@/types';
 
@@ -26,22 +28,26 @@ export default function InvoicesPage() {
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [showDetail, setShowDetail] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [actionId, setActionId] = useState<string | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+
+  const fetchInvoices = useCallback(async () => {
+    if (!user?.$id) return;
+    try {
+      const result = await getInvoices(user.$id);
+      setInvoices(result.documents as unknown as Invoice[]);
+    } catch (error) {
+      console.error('Failed to fetch invoices:', error);
+      toast.error('Failed to load invoices');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [user]);
 
   useEffect(() => {
-    async function fetchInvoices() {
-      if (!user?.$id) return;
-      try {
-        const result = await getInvoices(user.$id);
-        setInvoices(result.documents as unknown as Invoice[]);
-      } catch (error) {
-        console.error('Failed to fetch invoices:', error);
-        toast.error('Failed to load invoices');
-      } finally {
-        setIsLoading(false);
-      }
-    }
     fetchInvoices();
-  }, [user?.$id]);
+  }, [fetchInvoices]);
 
   const filtered = activeFilter === 'All'
     ? invoices
@@ -51,6 +57,7 @@ export default function InvoicesPage() {
   const pendingAmount = invoices.filter(i => i.status === 'sent' || i.status === 'overdue').reduce((sum, i) => sum + i.total, 0);
 
   const handleSend = async (id: string) => {
+    setActionId(id);
     try {
       await updateInvoice(id, { status: 'sent' });
       setInvoices(prev => prev.map(i => i.$id === id ? { ...i, status: 'sent' as Invoice['status'] } : i));
@@ -58,10 +65,13 @@ export default function InvoicesPage() {
       setShowDetail(false);
     } catch {
       toast.error('Failed to send invoice');
+    } finally {
+      setActionId(null);
     }
   };
 
   const handleMarkPaid = async (id: string) => {
+    setActionId(id);
     try {
       await updateInvoice(id, { status: 'paid', paidAt: new Date().toISOString() });
       setInvoices(prev => prev.map(i => i.$id === id ? { ...i, status: 'paid' as Invoice['status'] } : i));
@@ -69,12 +79,78 @@ export default function InvoicesPage() {
       setShowDetail(false);
     } catch {
       toast.error('Failed to update invoice');
+    } finally {
+      setActionId(null);
     }
   };
 
-  const handlePayStripe = () => {
-    toast.success('Stripe checkout link generated!');
+  const handleVoid = async (id: string) => {
+    setActionId(id);
+    try {
+      await updateInvoice(id, { status: 'void' });
+      setInvoices(prev => prev.map(i => i.$id === id ? { ...i, status: 'void' as Invoice['status'] } : i));
+      toast.success('Invoice voided');
+      setShowDetail(false);
+    } catch {
+      toast.error('Failed to void invoice');
+    } finally {
+      setActionId(null);
+    }
   };
+
+  const handleStripeCheckout = async (invoice: Invoice) => {
+    setActionId(invoice.$id);
+    try {
+      const response = await authFetch('/api/stripe/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ invoiceId: invoice.$id }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Failed to create checkout session');
+      }
+
+      if (result.data?.url) {
+        window.open(result.data.url, '_blank');
+        toast.success('Stripe checkout opened');
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Stripe checkout failed';
+      toast.error(message);
+    } finally {
+      setActionId(null);
+    }
+  };
+
+  const handleDeleteClick = (id: string) => {
+    setDeleteTarget(id);
+    setShowDeleteConfirm(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget) return;
+    setActionId(deleteTarget);
+    try {
+      await deleteInvoice(deleteTarget);
+      setInvoices(prev => prev.filter(i => i.$id !== deleteTarget));
+      toast.success('Invoice deleted');
+      setShowDetail(false);
+    } catch {
+      toast.error('Failed to delete invoice');
+    } finally {
+      setActionId(null);
+      setShowDeleteConfirm(false);
+      setDeleteTarget(null);
+    }
+  };
+
+  const canDelete = (status: Invoice['status']) => status === 'draft';
+  const canSend = (status: Invoice['status']) => status === 'draft';
+  const canPay = (status: Invoice['status']) => status === 'sent' || status === 'overdue';
+  const canVoid = (status: Invoice['status']) => status === 'sent' || status === 'paid';
 
   if (isLoading) {
     return (
@@ -158,25 +234,49 @@ export default function InvoicesPage() {
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-medium text-neutral-900 dark:text-white text-sm">INV-{(invoice.createdAt ?? invoice.$id).slice(0, 10).replace(/-/g, '')}</span>
+                      <span className="font-medium text-neutral-900 dark:text-white text-sm">
+                        INV-{invoice.$id.slice(-8).toUpperCase()}
+                      </span>
                       <Badge className={getStatusColor(invoice.status)}>
                         {getStatusLabel(invoice.status)}
                       </Badge>
                     </div>
-                    <p className="text-xs text-neutral-500 mt-0.5">Due {formatDate(invoice.dueDate)}</p>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                      {invoice.dueDate ? `Due ${formatDate(invoice.dueDate)}` : 'No due date'}
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-4">
                   <span className="text-lg font-bold text-neutral-900 dark:text-white">{formatCurrency(invoice.total)}</span>
-                  <div className="flex gap-1">
-                    {invoice.status === 'draft' && (
-                      <Button size="sm" variant="ghost" onClick={e => { e.stopPropagation(); handleSend(invoice.$id); }}>
-                        <Send className="h-3.5 w-3.5" />
+                  <div className="flex gap-1" onClick={e => e.stopPropagation()}>
+                    {canSend(invoice.status) && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleSend(invoice.$id)}
+                        disabled={actionId === invoice.$id}
+                      >
+                        {actionId === invoice.$id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                       </Button>
                     )}
-                    {(invoice.status === 'sent' || invoice.status === 'overdue') && (
-                      <Button size="sm" variant="ghost" onClick={e => { e.stopPropagation(); handlePayStripe(); }}>
-                        <CreditCard className="h-3.5 w-3.5" />
+                    {canPay(invoice.status) && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleStripeCheckout(invoice)}
+                        disabled={actionId === invoice.$id}
+                      >
+                        {actionId === invoice.$id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />}
+                      </Button>
+                    )}
+                    {canDelete(invoice.status) && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleDeleteClick(invoice.$id)}
+                        disabled={actionId === invoice.$id}
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-red-500" />
                       </Button>
                     )}
                   </div>
@@ -195,12 +295,18 @@ export default function InvoicesPage() {
         </Card>
       )}
 
+      {/* Invoice Detail Modal */}
       <Modal isOpen={showDetail} onClose={() => setShowDetail(false)} title="Invoice Detail" size="lg">
         {selectedInvoice && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="font-semibold text-neutral-900 dark:text-white">INV-{(selectedInvoice.createdAt ?? selectedInvoice.$id).slice(0, 10).replace(/-/g, '')}</h3>
+                <h3 className="font-semibold text-neutral-900 dark:text-white">
+                  INV-{selectedInvoice.$id.slice(-8).toUpperCase()}
+                </h3>
+                {selectedInvoice.notes && (
+                  <p className="text-xs text-neutral-500 mt-1">{selectedInvoice.notes}</p>
+                )}
               </div>
               <Badge className={getStatusColor(selectedInvoice.status)}>
                 {getStatusLabel(selectedInvoice.status)}
@@ -211,50 +317,152 @@ export default function InvoicesPage() {
               <div className="space-y-2">
                 {selectedInvoice.items.map((item, i) => (
                   <div key={i} className="flex justify-between text-sm">
-                    <span className="text-neutral-600 dark:text-neutral-400">{item.description} x {item.quantity}</span>
-                    <span className="font-medium text-neutral-900 dark:text-white">{formatCurrency(item.quantity * item.unitPrice)}</span>
+                    <span className="text-neutral-600 dark:text-neutral-400">
+                      {item.description} x {item.quantity}
+                    </span>
+                    <span className="font-medium text-neutral-900 dark:text-white">
+                      {formatCurrency(item.quantity * item.unitPrice)}
+                    </span>
                   </div>
                 ))}
               </div>
-              <div className="border-t border-neutral-200 dark:border-neutral-800 mt-3 pt-3 flex justify-between font-bold">
-                <span className="text-neutral-900 dark:text-white">Total</span>
-                <span className="text-brand-500">{formatCurrency(selectedInvoice.total)}</span>
+              <div className="border-t border-neutral-200 dark:border-neutral-800 mt-3 pt-3 space-y-1">
+                <div className="flex justify-between text-sm">
+                  <span className="text-neutral-500">Subtotal</span>
+                  <span>{formatCurrency(selectedInvoice.subtotal)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-neutral-500">Tax ({(selectedInvoice.taxRate * 100).toFixed(0)}%)</span>
+                  <span>{formatCurrency(selectedInvoice.tax)}</span>
+                </div>
+                <div className="flex justify-between text-lg font-bold pt-2 border-t border-neutral-200 dark:border-neutral-800">
+                  <span className="text-neutral-900 dark:text-white">Total</span>
+                  <span className="text-brand-500">{formatCurrency(selectedInvoice.total)}</span>
+                </div>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
                 <span className="text-neutral-500">Created:</span>
-                <span className="ml-2 text-neutral-900 dark:text-white">{selectedInvoice.createdAt ? formatDate(selectedInvoice.createdAt) : ''}</span>
+                <span className="ml-2 text-neutral-900 dark:text-white">
+                  {selectedInvoice.createdAt ? formatDate(selectedInvoice.createdAt) : 'N/A'}
+                </span>
               </div>
               <div>
                 <span className="text-neutral-500">Due:</span>
-                <span className="ml-2 text-neutral-900 dark:text-white">{formatDate(selectedInvoice.dueDate)}</span>
+                <span className="ml-2 text-neutral-900 dark:text-white">
+                  {selectedInvoice.dueDate ? formatDate(selectedInvoice.dueDate) : 'N/A'}
+                </span>
               </div>
+              {selectedInvoice.paidAt && (
+                <div>
+                  <span className="text-neutral-500">Paid:</span>
+                  <span className="ml-2 text-green-600 dark:text-green-400">
+                    {formatDate(selectedInvoice.paidAt)}
+                  </span>
+                </div>
+              )}
+              {selectedInvoice.stripePaymentId && (
+                <div className="col-span-2">
+                  <span className="text-neutral-500">Payment ID:</span>
+                  <span className="ml-2 text-neutral-900 dark:text-white text-xs font-mono">
+                    {selectedInvoice.stripePaymentId}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="flex gap-2 pt-2">
-              {selectedInvoice.status === 'draft' && (
-                <Button onClick={() => handleSend(selectedInvoice.$id)} className="flex-1">
-                  <Send className="h-4 w-4" /> Send Invoice
+              {canSend(selectedInvoice.status) && (
+                <Button
+                  onClick={() => handleSend(selectedInvoice.$id)}
+                  className="flex-1"
+                  disabled={actionId === selectedInvoice.$id}
+                >
+                  {actionId === selectedInvoice.$id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  Send Invoice
                 </Button>
               )}
-              {(selectedInvoice.status === 'sent' || selectedInvoice.status === 'overdue') && (
+              {canPay(selectedInvoice.status) && (
                 <>
-                  <Button onClick={() => handlePayStripe()} className="flex-1">
-                    <CreditCard className="h-4 w-4" /> Pay with Stripe
+                  <Button
+                    onClick={() => handleStripeCheckout(selectedInvoice)}
+                    className="flex-1"
+                    disabled={actionId === selectedInvoice.$id}
+                  >
+                    {actionId === selectedInvoice.$id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
+                    Pay with Stripe
                   </Button>
-                  <Button variant="success" onClick={() => handleMarkPaid(selectedInvoice.$id)} className="flex-1">
+                  <Button
+                    variant="success"
+                    onClick={() => handleMarkPaid(selectedInvoice.$id)}
+                    className="flex-1"
+                    disabled={actionId === selectedInvoice.$id}
+                  >
                     <CheckCircle2 className="h-4 w-4" /> Mark Paid
                   </Button>
                 </>
               )}
-              <Button variant="secondary" onClick={() => toast.success('PDF downloaded!')}>
+              {canVoid(selectedInvoice.status) && (
+                <Button
+                  variant="secondary"
+                  onClick={() => handleVoid(selectedInvoice.$id)}
+                  disabled={actionId === selectedInvoice.$id}
+                >
+                  <Ban className="h-4 w-4" /> Void
+                </Button>
+              )}
+              {canDelete(selectedInvoice.status) && (
+                <Button
+                  variant="secondary"
+                  onClick={() => handleDeleteClick(selectedInvoice.$id)}
+                  disabled={actionId === selectedInvoice.$id}
+                >
+                  <Trash2 className="h-4 w-4 text-red-500" /> Delete
+                </Button>
+              )}
+              <Button
+                variant="secondary"
+                onClick={() => toast.success('PDF download coming soon')}
+              >
                 <Download className="h-4 w-4" /> PDF
               </Button>
             </div>
           </div>
         )}
+      </Modal>
+
+      {/* Delete Confirmation Modal */}
+      <Modal isOpen={showDeleteConfirm} onClose={() => setShowDeleteConfirm(false)} title="Delete Invoice" size="sm">
+        <div className="space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
+              <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
+            </div>
+            <div>
+              <p className="text-sm text-neutral-900 dark:text-white font-medium">
+                Are you sure you want to delete this invoice?
+              </p>
+              <p className="text-xs text-neutral-500 mt-0.5">
+                This action cannot be undone.
+              </p>
+            </div>
+          </div>
+          <div className="flex gap-2 justify-end">
+            <Button variant="secondary" onClick={() => setShowDeleteConfirm(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleDeleteConfirm}
+              disabled={actionId === deleteTarget}
+            >
+              {actionId === deleteTarget ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+              Delete
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

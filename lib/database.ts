@@ -227,6 +227,14 @@ export async function updateInvoice(invoiceId: string, data: Partial<Invoice>) {
   );
 }
 
+export async function deleteInvoice(invoiceId: string) {
+  return databases().deleteDocument(
+    appwriteConfig.databaseId,
+    appwriteConfig.collections.invoices,
+    invoiceId
+  );
+}
+
 // ─── Parts ───────────────────────────────────────────────
 
 export async function createPartLookup(data: Omit<PartLookup, '$id'>) {

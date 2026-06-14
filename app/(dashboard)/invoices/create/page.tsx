@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowLeft, Plus, Trash2, Save, Send,
-  Calendar,
+  Calendar, Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -55,9 +55,15 @@ export default function CreateInvoicePage() {
   const tax = calculateTax(subtotal);
   const total = subtotal + tax;
 
+  const hasValidItems = items.some(item => item.description.trim() && item.quantity > 0 && item.unitPrice > 0);
+
   const handleSave = async (status: 'draft' | 'sent') => {
     if (!clientName.trim()) {
       toast.error('Client name is required');
+      return;
+    }
+    if (!hasValidItems) {
+      toast.error('Add at least one line item with description, quantity, and price');
       return;
     }
     if (!user?.$id) {
@@ -68,19 +74,25 @@ export default function CreateInvoicePage() {
     try {
       await createInvoice({
         userId: user.$id,
-        clientName,
-        clientEmail,
-        clientPhone,
-        amount: total,
+        clientName: clientName.trim(),
+        clientEmail: clientEmail.trim(),
+        clientPhone: clientPhone.trim(),
+        total,
+        subtotal,
+        tax,
+        taxRate: 0.08,
         status,
-        dueDate: dueDate || undefined,
-        items: items.map(item => ({
-          id: item.id,
-          description: item.description,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-          total: item.quantity * item.unitPrice,
-        })),
+        dueDate: dueDate || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+        notes: notes.trim(),
+        items: items
+          .filter(item => item.description.trim())
+          .map(item => ({
+            id: item.id,
+            description: item.description.trim(),
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+            total: item.quantity * item.unitPrice,
+          })),
       });
       toast.success(status === 'draft' ? 'Invoice saved as draft' : 'Invoice sent!');
       router.push('/invoices');
@@ -110,7 +122,7 @@ export default function CreateInvoicePage() {
         <Card>
           <h3 className="font-semibold text-neutral-900 dark:text-white mb-4">Client Information</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Input label="Client Name" placeholder="John Smith" value={clientName} onChange={e => setClientName(e.target.value)} />
+            <Input label="Client Name *" placeholder="John Smith" value={clientName} onChange={e => setClientName(e.target.value)} />
             <Input label="Email" type="email" placeholder="john@email.com" value={clientEmail} onChange={e => setClientEmail(e.target.value)} />
             <Input label="Phone" type="tel" placeholder="(555) 123-4567" value={clientPhone} onChange={e => setClientPhone(e.target.value)} />
             <Input label="Due Date" type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} icon={<Calendar className="h-4 w-4" />} />
@@ -140,24 +152,39 @@ export default function CreateInvoicePage() {
                   <input value={item.description} onChange={e => updateItem(item.id, 'description', e.target.value)} placeholder="Item description" className="w-full h-9 px-2 rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500" />
                 </div>
                 <div className="col-span-2">
-                  <input type="number" value={item.quantity} onChange={e => updateItem(item.id, 'quantity', Number(e.target.value))} min="1" className="w-full h-9 px-2 rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm text-center focus:outline-none focus:ring-1 focus:ring-brand-500" />
+                  <input type="number" value={item.quantity} onChange={e => updateItem(item.id, 'quantity', Math.max(1, Number(e.target.value)))} min="1" className="w-full h-9 px-2 rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm text-center focus:outline-none focus:ring-1 focus:ring-brand-500" />
                 </div>
                 <div className="col-span-2">
-                  <input type="number" value={item.unitPrice} onChange={e => updateItem(item.id, 'unitPrice', Number(e.target.value))} min="0" step="0.01" className="w-full h-9 px-2 rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand-500" />
+                  <input type="number" value={item.unitPrice || ''} onChange={e => updateItem(item.id, 'unitPrice', Math.max(0, Number(e.target.value)))} min="0" step="0.01" placeholder="0.00" className="w-full h-9 px-2 rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm text-right focus:outline-none focus:ring-1 focus:ring-brand-500" />
                 </div>
-                <div className="col-span-2 text-right text-sm font-medium">{formatCurrency(item.quantity * item.unitPrice)}</div>
+                <div className="col-span-2 text-right text-sm font-medium">
+                  {formatCurrency(item.quantity * item.unitPrice)}
+                </div>
                 <div className="col-span-1 flex justify-end">
-                  <button onClick={() => removeItem(item.id)} className="p-1 rounded text-neutral-400 hover:text-error-500"><Trash2 className="h-4 w-4" /></button>
+                  <button
+                    onClick={() => removeItem(item.id)}
+                    disabled={items.length <= 1}
+                    className="p-1 rounded text-neutral-400 hover:text-red-500 disabled:opacity-30 disabled:cursor-not-allowed"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                 </div>
               </div>
             ))}
           </div>
 
           <div className="mt-6 pt-4 border-t border-neutral-200 dark:border-neutral-800 space-y-2">
-            <div className="flex justify-between text-sm"><span className="text-neutral-500">Subtotal</span><span className="font-medium">{formatCurrency(subtotal)}</span></div>
-            <div className="flex justify-between text-sm"><span className="text-neutral-500">Tax (8%)</span><span className="font-medium">{formatCurrency(tax)}</span></div>
+            <div className="flex justify-between text-sm">
+              <span className="text-neutral-500">Subtotal</span>
+              <span className="font-medium">{formatCurrency(subtotal)}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-neutral-500">Tax (8%)</span>
+              <span className="font-medium">{formatCurrency(tax)}</span>
+            </div>
             <div className="flex justify-between text-lg font-bold pt-2 border-t border-neutral-200 dark:border-neutral-800">
-              <span>Total</span><span className="text-brand-500">{formatCurrency(total)}</span>
+              <span>Total</span>
+              <span className="text-brand-500">{formatCurrency(total)}</span>
             </div>
           </div>
         </Card>
@@ -171,11 +198,13 @@ export default function CreateInvoicePage() {
 
       <ScrollAnimate delay={0.25}>
         <div className="flex gap-3">
-          <Button variant="secondary" onClick={() => handleSave('draft')} className="flex-1" disabled={isSaving}>
-            <Save className="h-4 w-4" /> {isSaving ? 'Saving...' : 'Save as Draft'}
+          <Button variant="secondary" onClick={() => handleSave('draft')} className="flex-1" disabled={isSaving || !clientName.trim()}>
+            {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            {isSaving ? 'Saving...' : 'Save as Draft'}
           </Button>
-          <Button onClick={() => handleSave('sent')} className="flex-1" disabled={isSaving}>
-            <Send className="h-4 w-4" /> {isSaving ? 'Sending...' : 'Send Invoice'}
+          <Button onClick={() => handleSave('sent')} className="flex-1" disabled={isSaving || !clientName.trim() || !hasValidItems}>
+            {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            {isSaving ? 'Sending...' : 'Send Invoice'}
           </Button>
         </div>
       </ScrollAnimate>
