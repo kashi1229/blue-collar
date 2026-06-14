@@ -15,6 +15,7 @@ import { Modal } from '@/components/ui/modal';
 import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { useAuth } from '@/hooks/use-auth';
 import { createInvoice, getJobs, getQuotes } from '@/lib/database';
+import { authFetch } from '@/lib/auth-fetch';
 import { formatCurrency, generateId, calculateSubtotal, calculateTax } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import type { Job, Quote } from '@/types';
@@ -260,9 +261,54 @@ export default function CreateInvoicePage() {
       };
       if (selectedJobId) invoiceData.jobId = selectedJobId;
       if (selectedQuoteId) invoiceData.quoteId = selectedQuoteId;
-      await createInvoice(invoiceData as Parameters<typeof createInvoice>[0]);
+      const created = await createInvoice(invoiceData as Parameters<typeof createInvoice>[0]);
       hasUnsavedChanges.current = false;
-      toast.success(status === 'draft' ? 'Invoice saved as draft' : 'Invoice sent!');
+
+      // Send email if status is 'sent' and client email is provided
+      if (status === 'sent' && clientEmail.trim()) {
+        try {
+          const emailResponse = await authFetch('/api/email/invoice', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              invoiceId: created.$id,
+              invoiceNumber: `INV-${created.$id.slice(-8).toUpperCase()}`,
+              clientName: clientName.trim(),
+              clientEmail: clientEmail.trim(),
+              businessName: user?.businessName || user?.name || 'Blue-Collar AI',
+              businessEmail: user?.email || '',
+              businessPhone: user?.phone || '',
+              items: validItems.map(item => ({
+                description: item.description.trim(),
+                quantity: item.quantity,
+                unitPrice: item.unitPrice,
+                total: item.quantity * item.unitPrice,
+              })),
+              subtotal,
+              tax,
+              taxRate,
+              total,
+              dueDate: dueDate || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+              notes: notes.trim(),
+              status: 'sent',
+            }),
+          });
+
+          const emailResult = await emailResponse.json();
+          if (emailResponse.ok && emailResult.data?.success) {
+            toast.success('Invoice created and email sent!');
+          } else {
+            toast.success('Invoice created! (Email failed: ' + (emailResult.error || 'unknown') + ')');
+          }
+        } catch {
+          toast.success('Invoice created! (Email delivery unavailable)');
+        }
+      } else if (status === 'sent') {
+        toast.success('Invoice sent! (No client email — email skipped)');
+      } else {
+        toast.success('Invoice saved as draft');
+      }
+
       router.push('/invoices');
     } catch (error) {
       console.error('Failed to create invoice:', error);

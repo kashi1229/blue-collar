@@ -54,6 +54,9 @@ export interface Invoice {
   readonly jobId: string;
   readonly userId: string;
   readonly quoteId?: string;
+  clientName?: string;
+  clientEmail?: string;
+  clientPhone?: string;
   items: LineItem[];
   subtotal: number;
   tax: number;

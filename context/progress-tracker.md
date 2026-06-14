@@ -17,6 +17,7 @@ Update this file after every meaningful implementation change.
 - Phase 17: Code Lookup Voice Transcription Fix ✅
 - Phase 18: Invoice Feature — Production Grade ✅
 - Phase 19: Create Invoice Page — Full Rewrite ✅
+- Phase 20: Invoice Email Delivery (Gmail SMTP) ✅
 
 ## Current Goal
 
@@ -459,3 +460,50 @@ Update this file after every meaningful implementation change.
   - **Fix 8 — Loading State:** Full-page skeleton while jobs are being fetched on mount.
   - **Fix 9 — Job & Quote Optional:** `jobId` only included in API call when a job is selected. Updated `appwrite-schemas.md` to mark `jobId` as optional (was incorrectly required).
   - **Verification:** Build clean (24 pages), lint 0 errors.
+- **Phase 20: Invoice Email Delivery (Gmail SMTP) Complete:**
+  - **Problem:** No email delivery when sending invoices — invoices were marked as "sent" but no email was actually sent to the client.
+  - **Fix 1 — Installed nodemailer:** Added `nodemailer` package with `@types/nodemailer` types for Gmail SMTP email delivery.
+  - **Fix 2 — Created `lib/email.ts`:** Complete email service with:
+    - Gmail SMTP configuration (host: smtp.gmail.com, port: 587)
+    - Singleton transporter pattern for connection reuse
+    - `sendInvoiceEmail()` — Sends professional HTML invoice email
+    - `InvoiceEmailData` interface with all invoice fields
+    - `isValidEmail()` — Email format validation
+    - `isEmailConfigured()` — Environment variable check
+    - `getEmailConfigError()` — Missing env var reporting
+    - HTML escaping for XSS prevention
+    - Plain text fallback for non-HTML email clients
+    - Error handling with descriptive messages
+  - **Fix 3 — Professional HTML Email Template:** Industrial-grade invoice email with:
+    - Amber gradient header with invoice number
+    - Status badge (draft/sent/paid/overdue/void)
+    - Business and client info side-by-side layout
+    - Invoice date and due date display
+    - Professional line items table with header, rows, totals
+    - Subtotal, tax (with rate %), and total due calculation
+    - Notes section (conditional)
+    - Payment instructions box
+    - Footer with business name
+    - Responsive design for all email clients
+    - Inline CSS for maximum compatibility
+    - Plain text version for accessibility
+  - **Fix 4 — Created `app/api/email/invoice/route.ts`:** API route with:
+    - Appwrite session authentication via `verifyAuth()`
+    - Email configuration check (returns 503 if not configured)
+    - Full request body validation (invoiceId, clientEmail, clientName, items, businessName, total, dueDate)
+    - Calls `sendInvoiceEmail()` with structured data
+    - Returns success/failure with descriptive error messages
+  - **Fix 5 — Updated Invoices List Page:** `handleSend()` now:
+    - Takes full invoice object instead of just ID
+    - Updates invoice status to 'sent'
+    - Sends email if client email exists
+    - Shows toast with email delivery status
+    - Handles missing client email gracefully
+  - **Fix 6 — Updated Create Invoice Page:** `saveInvoice()` now:
+    - Sends email after invoice creation when status is 'sent'
+    - Shows toast with email delivery status
+    - Handles missing client email gracefully
+    - Uses `authFetch` for authenticated API calls
+  - **Fix 7 — Updated Invoice Type:** Added `clientName`, `clientEmail`, `clientPhone` optional fields to `Invoice` interface in `types/index.ts`.
+  - **Fix 8 — Environment Variables:** Added `GMAIL_USER` and `GMAIL_APP_PASSWORD` to both `.env.example` and `.env.local` with setup instructions for Gmail App Passwords.
+  - **Verification:** Build clean (25 pages), lint 0 errors.

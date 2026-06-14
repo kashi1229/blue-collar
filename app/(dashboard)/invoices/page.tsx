@@ -56,12 +56,52 @@ export default function InvoicesPage() {
   const totalRevenue = invoices.filter(i => i.status === 'paid').reduce((sum, i) => sum + i.total, 0);
   const pendingAmount = invoices.filter(i => i.status === 'sent' || i.status === 'overdue').reduce((sum, i) => sum + i.total, 0);
 
-  const handleSend = async (id: string) => {
-    setActionId(id);
+  const handleSend = async (invoice: Invoice) => {
+    setActionId(invoice.$id);
     try {
-      await updateInvoice(id, { status: 'sent' });
-      setInvoices(prev => prev.map(i => i.$id === id ? { ...i, status: 'sent' as Invoice['status'] } : i));
-      toast.success('Invoice sent!');
+      // Update status to sent
+      await updateInvoice(invoice.$id, { status: 'sent' });
+
+      // Send email if client email exists
+      if (invoice.clientEmail && invoice.clientEmail.trim()) {
+        const emailResponse = await authFetch('/api/email/invoice', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            invoiceId: invoice.$id,
+            invoiceNumber: `INV-${invoice.$id.slice(-8).toUpperCase()}`,
+            clientName: invoice.clientName || 'Valued Client',
+            clientEmail: invoice.clientEmail,
+            businessName: user?.businessName || user?.name || 'Blue-Collar AI',
+            businessEmail: user?.email || '',
+            businessPhone: user?.phone || '',
+            items: invoice.items.map(item => ({
+              description: item.description,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              total: item.quantity * item.unitPrice,
+            })),
+            subtotal: invoice.subtotal,
+            tax: invoice.tax,
+            taxRate: invoice.taxRate,
+            total: invoice.total,
+            dueDate: invoice.dueDate,
+            notes: invoice.notes || '',
+            status: 'sent',
+          }),
+        });
+
+        const emailResult = await emailResponse.json();
+        if (emailResponse.ok && emailResult.data?.success) {
+          toast.success('Invoice sent and email delivered!');
+        } else {
+          toast.success('Invoice sent! (Email delivery failed: ' + (emailResult.error || 'unknown error') + ')');
+        }
+      } else {
+        toast.success('Invoice sent! (No client email — email skipped)');
+      }
+
+      setInvoices(prev => prev.map(i => i.$id === invoice.$id ? { ...i, status: 'sent' as Invoice['status'] } : i));
       setShowDetail(false);
     } catch {
       toast.error('Failed to send invoice');
@@ -253,7 +293,7 @@ export default function InvoicesPage() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => handleSend(invoice.$id)}
+                        onClick={() => handleSend(invoice)}
                         disabled={actionId === invoice.$id}
                       >
                         {actionId === invoice.$id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
@@ -376,7 +416,7 @@ export default function InvoicesPage() {
             <div className="flex gap-2 pt-2">
               {canSend(selectedInvoice.status) && (
                 <Button
-                  onClick={() => handleSend(selectedInvoice.$id)}
+                  onClick={() => handleSend(selectedInvoice)}
                   className="flex-1"
                   disabled={actionId === selectedInvoice.$id}
                 >
