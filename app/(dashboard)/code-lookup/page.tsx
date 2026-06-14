@@ -34,10 +34,11 @@ export default function CodeLookupPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
 
   const {
     isRecording, transcript, startRecording, stopRecording,
-    transcribeWithWhisper,
+    transcribeWithWhisper, isTranscribing,
   } = useVoice();
 
   // Ref to hold the latest transcript to avoid stale closures in handleVoiceSearch
@@ -71,9 +72,10 @@ export default function CodeLookupPage() {
   const handleSearch = useCallback(async (searchQuery?: string) => {
     const q = searchQuery || query;
     if (!q.trim()) return;
-    if (isSearching) return; // Prevent double-submit
+    if (isSearching) return;
 
     setIsSearching(true);
+    setVoiceStatus(null);
 
     try {
       const aiResult = await lookupCode(q.trim());
@@ -120,31 +122,51 @@ export default function CodeLookupPage() {
     }
   }, [query, user, lookupCode, isSearching]);
 
-  // ─── Voice search with real transcription ─────────────────
+  // ─── Voice search with robust transcription ───────────────
   const handleVoiceSearch = useCallback(async () => {
     if (isRecording) {
-      // Capture transcript BEFORE stopping (avoids race condition)
-      const liveTranscript = transcriptRef.current.trim();
+      // Stop recording and transcribe
+      setVoiceStatus('Stopping recording...');
 
-      const recording = await stopRecording();
-      if (!recording) return;
+      try {
+        // Capture transcript BEFORE stopping (avoids race condition)
+        const liveTranscript = transcriptRef.current.trim();
 
-      // Use live transcript if available, otherwise try Whisper
-      let finalText = liveTranscript;
+        const recording = await stopRecording();
+        if (!recording) {
+          toast.error('No audio recorded. Please try again.');
+          setVoiceStatus(null);
+          return;
+        }
 
-      if (!finalText) {
-        finalText = await transcribeWithWhisper(recording.blob);
+        // Use live transcript if available, otherwise try Whisper
+        let finalText = liveTranscript;
+
+        if (!finalText) {
+          setVoiceStatus('Transcribing audio...');
+          // transcribeWithWhisper manages isTranscribing state internally
+          finalText = await transcribeWithWhisper(recording.blob);
+        }
+
+        if (!finalText) {
+          toast.error('Could not understand the audio. Please type your question instead.');
+          setVoiceStatus(null);
+          return;
+        }
+
+        setVoiceStatus('Searching...');
+        setQuery(finalText);
+        // Auto-search with the transcribed text (pass directly to avoid stale query)
+        await handleSearch(finalText);
+      } catch (error) {
+        console.error('Voice search error:', error);
+        toast.error('Voice search failed. Please type your question.');
+      } finally {
+        setVoiceStatus(null);
       }
-
-      if (!finalText) {
-        toast.error('Could not understand the audio. Please type your question instead.');
-        return;
-      }
-
-      setQuery(finalText);
-      // Auto-search with the transcribed text (pass directly to avoid stale query)
-      await handleSearch(finalText);
     } else {
+      // Start recording
+      setVoiceStatus(null);
       await startRecording();
     }
   }, [isRecording, startRecording, stopRecording, transcribeWithWhisper, handleSearch]);
@@ -170,7 +192,6 @@ export default function CodeLookupPage() {
     const savedItems = results.filter(r => r.saved);
     if (savedItems.length === 0) return;
 
-    // Delete all in parallel
     try {
       await Promise.all(
         savedItems.map(r => deleteCodeLookup(r.$id))
@@ -218,6 +239,9 @@ export default function CodeLookupPage() {
   const savedResults = results.filter(r => r.saved);
   const displayedResults = showHistory ? savedResults : results;
 
+  // Determine if voice action is in progress
+  const isVoiceBusy = isRecording || isTranscribing;
+
   // ─── Loading skeleton ─────────────────────────────────────
   if (isLoading) {
     return (
@@ -249,7 +273,7 @@ export default function CodeLookupPage() {
               onChange={e => setQuery(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && !isSearching && handleSearch()}
               placeholder="e.g., What is the NEC code for 20-amp circuits in a bathroom?"
-              disabled={isSearching}
+              disabled={isSearching || isVoiceBusy}
               className="w-full h-12 pl-10 pr-4 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-sm text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-colors disabled:opacity-50"
             />
           </div>
@@ -258,11 +282,17 @@ export default function CodeLookupPage() {
             variant={isRecording ? 'destructive' : 'secondary'}
             size="lg"
             className="px-4"
-            disabled={isSearching}
+            disabled={isSearching || isTranscribing}
           >
-            {isRecording ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+            {isTranscribing ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : isRecording ? (
+              <MicOff className="h-5 w-5" />
+            ) : (
+              <Mic className="h-5 w-5" />
+            )}
           </Button>
-          <Button onClick={() => handleSearch()} size="lg" disabled={!query.trim() || isSearching}>
+          <Button onClick={() => handleSearch()} size="lg" disabled={!query.trim() || isSearching || isVoiceBusy}>
             {isSearching ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
@@ -273,6 +303,46 @@ export default function CodeLookupPage() {
             )}
           </Button>
         </div>
+
+        {/* Voice status indicator */}
+        <AnimatePresence>
+          {voiceStatus && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="flex items-center gap-2 mt-2 text-xs text-neutral-500"
+            >
+              <Loader2 className="h-3 w-3 animate-spin" />
+              <span>{voiceStatus}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Recording indicator */}
+        <AnimatePresence>
+          {isRecording && !isTranscribing && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="flex items-center gap-2 mt-2"
+            >
+              <div className="flex items-center gap-1.5">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500" />
+                </span>
+                <span className="text-xs text-red-500 font-medium">Recording</span>
+              </div>
+              {transcript && (
+                <span className="text-xs text-neutral-400 truncate max-w-[200px]">
+                  &ldquo;{transcript}&rdquo;
+                </span>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <div className="flex gap-2 mt-3">
           <button

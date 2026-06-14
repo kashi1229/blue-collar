@@ -60,6 +60,7 @@ interface UseVoiceReturn {
   transcript: string;
   interimTranscript: string;
   isSpeechSupported: boolean;
+  isTranscribing: boolean;
   startRecording: () => Promise<void>;
   stopRecording: () => Promise<VoiceRecording | null>;
   pauseRecording: () => void;
@@ -82,6 +83,7 @@ export function useVoice(): UseVoiceReturn {
   const [mediaStream, setMediaStream] = useState<MediaStream | null>(null);
   const [transcript, setTranscript] = useState('');
   const [interimTranscript, setInterimTranscript] = useState('');
+  const [isTranscribing, setIsTranscribing] = useState(false);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -367,7 +369,16 @@ export function useVoice(): UseVoiceReturn {
 
   // Local Whisper: primary transcription engine
   const transcribeWithWhisper = useCallback(async (audioBlob: Blob): Promise<string> => {
-    return transcribeWithLocalWhisper(audioBlob, { model: 'base', language: 'en' });
+    setIsTranscribing(true);
+    try {
+      const result = await transcribeWithLocalWhisper(audioBlob, { model: 'base', language: 'en' });
+      return result;
+    } catch (err) {
+      console.error('[useVoice] Whisper failed:', err);
+      return '';
+    } finally {
+      setIsTranscribing(false);
+    }
   }, []);
 
   return {
@@ -379,6 +390,7 @@ export function useVoice(): UseVoiceReturn {
     transcript,
     interimTranscript,
     isSpeechSupported,
+    isTranscribing,
     startRecording,
     stopRecording,
     pauseRecording,

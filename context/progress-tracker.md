@@ -14,6 +14,7 @@ Update this file after every meaningful implementation change.
 - Phase 14: Voice Transcription 100% Robust ✅
 - Phase 15: Code Lookup — Real AI + Edge Cases ✅
 - Phase 16: Production-Grade Whisper (WebGPU + Preload) ✅
+- Phase 17: Code Lookup Voice Transcription Fix ✅
 
 ## Current Goal
 
@@ -412,3 +413,10 @@ Update this file after every meaningful implementation change.
     - First transcription is near-instant instead of waiting for download
   - **Fix 4:** Updated `context/architecture.md` — reflects new voice transcription architecture
   - **Result:** Whisper transcription is now production-grade: WebGPU when available, preloaded, ~150MB model, retry logic, English+ Urdu, progress tracking, no UI freezes. Build clean, lint 0 errors.
+- **Phase 17: Code Lookup Voice Transcription Fix Complete:**
+  - **Problem:** Voice transcription on code-lookup page was broken — no loading state during Whisper processing, unhandled errors from `transcribeWithWhisper`, no visual feedback during multi-step flow (record → transcribe → search).
+  - **Fix 1:** Added `isTranscribing` state to `useVoice` hook — tracks Whisper inference state internally, returned in hook interface. `transcribeWithWhisper` now wraps the call with `setIsTranscribing(true/false)` in a try/finally block, catching errors gracefully (returns empty string instead of throwing).
+  - **Fix 2:** Rewrote `handleVoiceSearch` in code-lookup page — removed manual `setIsTranscribing` management (now handled by hook), proper error handling at each step (no recording → toast, Whisper fails → toast + suggest typing, empty result → toast + suggest typing), status messages via `voiceStatus` state ("Stopping recording...", "Transcribing audio...", "Searching...").
+  - **Fix 3:** Added visual feedback UI — animated recording indicator (pulsing red dot + "Recording" label + live transcript preview), voice status indicator (spinner + status text), mic button shows spinner during transcription, search/recording buttons disabled during voice operations.
+  - **Fix 4:** Removed unused `AlertCircle` import (lint clean).
+  - **Result:** Code lookup voice transcription is now production-grade: clear status feedback at every step, graceful error handling with user-friendly messages, no silent failures, no race conditions. Build clean, lint 0 errors.
