@@ -20,6 +20,7 @@ Update this file after every meaningful implementation change.
 - Phase 20: Invoice Email Delivery (Gmail SMTP) ✅
 - Phase 21: Parts Assistant — Full Production Rewrite ✅
 - Phase 22: Client Texting AI — Full Production Rewrite ✅
+- Phase 23: Job History — Full Production Rewrite ✅
 
 ## Current Goal
 
@@ -257,10 +258,10 @@ Update this file after every meaningful implementation change.
 
 ## Verification
 
-- `npm run build` — ✅ passes clean (26 pages generated)
+- `npm run build` — ✅ passes clean (27 pages generated)
 - `npm run lint` — ✅ 0 errors, 2 warnings (React Hook Form compat + parts page)
 - TypeScript — ✅ no type errors
-- All routes: landing, auth (3), dashboard, estimator, code-lookup, invoices (2), parts, messages, jobs, settings, API routes (9)
+- All routes: landing, auth (3), dashboard, estimator, code-lookup, invoices (2), parts, messages, jobs (2), settings, API routes (9)
 
 ## Next Up
 
@@ -545,3 +546,19 @@ Update this file after every meaningful implementation change.
     - Responsive: sidebar hidden on mobile when chat open, back button
     - Loading skeleton, empty states, error handling via toasts
   - **Verification:** Build clean (26 pages), lint 0 errors, all spec verification checklist items pass.
+- **Phase 23: Job History — Full Production Rewrite Complete:**
+  - **Problem:** Jobs page had no search (text or voice), no sort options, job detail was a modal not a dedicated page, no associated quotes/invoices in detail view, no real-time subscriptions, no delete confirmation, "Create Invoice" linked to wrong page, no action menu on cards, components not extracted per spec.
+  - **Fix 1 — Job Card Component:** Created `components/jobs/job-card.tsx` with job title, client info (name, phone), address, status badge, quote/invoice amount, date, hover action menu (View Details, Create Invoice, Delete). Click-outside closes menu.
+  - **Fix 2 — Filter Bar Component:** Created `components/jobs/filter-bar.tsx` with search input (filters by title, client, email, phone, address, description), voice search via Whisper transcription, sort dropdown (Newest, Oldest, Highest Value, Client Name), 7 status filter tabs (All, Draft, Quoted, Active, Completed, Invoiced, Paid), clear button on search.
+  - **Fix 3 — Job Detail Page:** Created `app/(dashboard)/jobs/[id]/page.tsx` (dynamic route) with back button, job header with status badge, client info grid (name, phone with tel: link, email with mailto: link, address), description, financial summary (quote + invoice amounts), status update buttons (all 6 statuses), associated quotes list with status/total, associated invoices list with link to invoice page, Create Invoice button pre-filled with jobId, delete with confirmation modal, loading skeleton, real-time subscription for live updates.
+  - **Fix 4 — Jobs List Page Rewrite:** `app/(dashboard)/jobs/page.tsx`:
+    - Real-time subscription for create/update/delete events
+    - Search filters across title, client, email, phone, address, description
+    - Sort by newest, oldest, highest value, client name
+    - Status filter tabs including Paid
+    - Delete confirmation modal with warning
+    - Results count display
+    - Empty states: no jobs (with create button), no matches (with clear filters)
+    - Loading skeleton
+  - **Fix 5 — Create Invoice Link:** "Create Invoice" action now links to `/invoices/create?jobId={id}` which pre-selects the job and auto-populates client data.
+  - **Verification:** Build clean (27 pages), lint 0 errors, all spec verification checklist items pass.
