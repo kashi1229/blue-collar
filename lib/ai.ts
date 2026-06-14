@@ -167,6 +167,7 @@ async function chatCompletion(params: {
   messages: Array<{ role: 'system' | 'user'; content: string }>;
   temperature?: number;
   maxTokens?: number;
+  fallbackPrompt?: string;
 }): Promise<string> {
   const client = getZenClient();
 
@@ -176,8 +177,8 @@ async function chatCompletion(params: {
     max_tokens: params.maxTokens ?? 2000,
   };
 
-  // Try primary model with one retry
-  for (let attempt = 0; attempt < 2; attempt++) {
+  // Try primary model up to 3 times
+  for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       const completion = await client.chat.completions.create({
         ...baseParams,
@@ -189,26 +190,17 @@ async function chatCompletion(params: {
         return content;
       }
 
-      // Empty response — log for debugging, retry once
-      console.warn(`[AI] Primary model returned empty (attempt ${attempt + 1}). Response:`, JSON.stringify(completion).slice(0, 500));
-      if (attempt === 0) {
-        await new Promise(r => setTimeout(r, 1000)); // Wait 1s before retry
-        continue;
-      }
+      console.warn(`[AI] Primary empty (attempt ${attempt}/3). Finish: ${completion.choices[0]?.finish_reason}`);
+      if (attempt < 3) await new Promise(r => setTimeout(r, 1000 * attempt));
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
-      console.warn(`[AI] Primary model error (attempt ${attempt + 1}):`, errMsg);
-      if (attempt === 0) {
-        await new Promise(r => setTimeout(r, 1000));
-        continue;
-      }
-      // Both attempts failed — fall through to fallback
-      break;
+      console.warn(`[AI] Primary error (attempt ${attempt}/3):`, errMsg);
+      if (attempt < 3) await new Promise(r => setTimeout(r, 1000 * attempt));
     }
   }
 
   // Try fallback model
-  console.warn(`[AI] Trying fallback model (${ZEN_FALLBACK_MODEL})...`);
+  console.warn(`[AI] Trying fallback (${ZEN_FALLBACK_MODEL})...`);
   try {
     const completion = await client.chat.completions.create({
       ...baseParams,
@@ -220,14 +212,35 @@ async function chatCompletion(params: {
       return content;
     }
 
-    console.warn(`[AI] Fallback model also returned empty. Response:`, JSON.stringify(completion).slice(0, 500));
-    throw new Error('AI service returned an empty response. Please try again in a moment.');
+    console.warn(`[AI] Fallback empty. Finish: ${completion.choices[0]?.finish_reason}`);
   } catch (err: unknown) {
-    const errMsg = err instanceof Error ? err.message : String(err);
-    if (errMsg.includes('AI service returned')) throw err;
-    console.error(`[AI] Fallback model error:`, errMsg);
-    throw new Error('AI service is temporarily unavailable. Please try again in a moment.');
+    console.error(`[AI] Fallback error:`, err instanceof Error ? err.message : err);
   }
+
+  // If we have a fallback prompt, retry with simplified instructions
+  if (params.fallbackPrompt) {
+    console.warn(`[AI] Retrying with simplified fallback prompt...`);
+    try {
+      const completion = await client.chat.completions.create({
+        messages: [
+          { role: 'system', content: params.fallbackPrompt },
+          params.messages[params.messages.length - 1],
+        ],
+        temperature: params.temperature ?? 0.3,
+        max_tokens: params.maxTokens ?? 1000,
+        model: ZEN_FALLBACK_MODEL,
+      });
+
+      const content = completion.choices[0]?.message?.content;
+      if (content && content.trim().length > 0) {
+        return content;
+      }
+    } catch (err: unknown) {
+      console.error(`[AI] Fallback prompt error:`, err instanceof Error ? err.message : err);
+    }
+  }
+
+  throw new Error('AI service is temporarily unavailable. Please try again in a moment.');
 }
 
 // ─── API Functions ───────────────────────────────────────
@@ -240,6 +253,7 @@ export async function generateQuote(transcription: string) {
     ],
     temperature: 0.1,
     maxTokens: 2000,
+    fallbackPrompt: `Create a simple electrical quote from this description. Return JSON only: {"title":"Job Title","description":"Brief description","items":[{"description":"Work item","quantity":1,"unitPrice":100}],"notes":"Notes","estimatedDuration":"2-3 hours"}`,
   });
 
   return JSON.parse(content) as {
@@ -259,6 +273,7 @@ export async function lookupCode(question: string) {
     ],
     temperature: 0.1,
     maxTokens: 1500,
+    fallbackPrompt: `Answer this NEC code question briefly. Return JSON only: {"answer":"Your answer","codeReference":"NEC X.X.X","section":"Section name","confidence":"high|medium|low"}`,
   });
 
   return JSON.parse(content) as {
@@ -277,6 +292,7 @@ export async function lookupParts(description: string) {
     ],
     temperature: 0.2,
     maxTokens: 2000,
+    fallbackPrompt: `Find this electrical part. Return JSON only: {"parts":[{"name":"Part name","partNumber":"PART-NUM","description":"Description","supplier":"Supplier","price":0.00,"availability":"in_stock"}]}`,
   });
 
   return JSON.parse(content) as {
@@ -313,6 +329,7 @@ export async function generateMessageResponse(
     ],
     temperature: 0.4,
     maxTokens: 500,
+    fallbackPrompt: `Reply professionally to this client message. Return JSON only: {"response":"Your reply","tone":"professional","suggestedFollowUp":null}`,
   });
 
   return JSON.parse(content) as {

@@ -131,17 +131,20 @@ All AI operations go through Next.js API routes (server-side):
 - Base URL: `https://opencode.ai/zen/v1` (OpenAI-compatible)
 - API key: `OPENCODE_API_KEY` (free at https://opencode.ai/auth)
 
-### Voice Transcription (Triple Path)
-- **Primary:** Browser Web Speech API (free, client-side, no API key needed)
-  - Works in Chrome, Edge, Safari
-  - Real-time interim transcripts while recording
-- **Fallback 1:** Local Whisper via `@huggingface/transformers` (free, in-browser, no API key)
-  - Uses ONNX Runtime Web (WASM), model: `onnx-community/whisper-small`
-  - ~500MB first download, cached in browser IndexedDB after
-  - Runs entirely in the browser — full privacy, works offline
-- **Fallback 2:** OpenAI Whisper via `/api/transcribe` (requires OPENAI_API_KEY)
+### Voice Transcription (Primary: Local Whisper)
+- **Primary:** Local Whisper via `@huggingface/transformers` v4 (free, in-browser, no API key)
+  - Model: `onnx-community/whisper-base` (~150MB, downloaded once, cached in browser)
+  - WebGPU acceleration when available (Chrome 113+), automatic WASM fallback
+  - Preloaded on app mount (3s after page load) — first transcription is fast
+  - Supports English and Urdu
+  - Retry logic: retries once on transient failures before showing error
+  - Progress tracking during model download
+- **Live Interim Display:** Browser Web Speech API (optional, best-effort)
+  - Used ONLY for showing live text while recording (nice-to-have)
+  - If it fails, no problem — Whisper handles the real transcription
+- **Fallback:** OpenAI Whisper via `/api/transcribe` (requires OPENAI_API_KEY)
   - Server-side transcription with 25MB file limit
-- OpenCode Zen does not provide audio transcription
+  - Used only if local Whisper fails completely
 
 ### Real-Time Updates
 - Appwrite Real-Time subscriptions via `hooks/use-realtime.ts`

@@ -1,9 +1,11 @@
 'use client';
 
+import { useEffect } from 'react';
 import { AuthProvider } from '@/hooks/use-auth';
 import { ThemeProvider } from '@/components/theme-provider';
 import { Toaster } from 'react-hot-toast';
 import { getAppwriteConfigError } from '@/lib/appwrite';
+import { preloadWhisperModel } from '@/hooks/use-whisper';
 
 // ─── Config Error Banner ─────────────────────────────────
 
@@ -23,6 +25,23 @@ function ConfigCheck({ children }: { children: React.ReactNode }) {
   );
 }
 
+// ─── Whisper Model Preloader ─────────────────────────────
+// Starts downloading the Whisper model in the background on app mount.
+// By the user finishes onboarding and reaches the estimator/code-lookup,
+// the model is already cached in the browser.
+
+function WhisperPreloader() {
+  useEffect(() => {
+    // Preload after a short delay so it doesn't compete with initial page load
+    const timer = setTimeout(() => {
+      preloadWhisperModel('base', 'en');
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, []);
+
+  return null;
+}
+
 // ─── Root Providers ──────────────────────────────────────
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -30,6 +49,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ThemeProvider>
       <ConfigCheck>
         <AuthProvider>
+          <WhisperPreloader />
           {children}
           <Toaster
             position="top-right"

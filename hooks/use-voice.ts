@@ -4,7 +4,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { transcribeWithLocalWhisper } from '@/hooks/use-whisper';
 import type { VoiceRecording } from '@/types';
 
-// ─── Web Speech API Types ────────────────────────────────
+// ─── Web Speech API Types (for live interim display only) ─
 
 interface SpeechRecognitionEvent extends Event {
   readonly resultIndex: number;
@@ -90,9 +90,9 @@ export function useVoice(): UseVoiceReturn {
   const animationRef = useRef<number | null>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const finalTranscriptRef = useRef('');
-  const speechFailedRef = useRef(false);
 
-  // Check browser support for speech recognition
+  // Web Speech API is used ONLY for live interim transcript display during recording.
+  // Final transcription always uses local Whisper.
   const isSpeechSupported = typeof window !== 'undefined' &&
     ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
 
@@ -103,7 +103,6 @@ export function useVoice(): UseVoiceReturn {
     const average = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
     setAudioLevel(average / 255);
 
-    // Sample 12 evenly-spaced frequency bins for the waveform bars
     const binCount = dataArray.length;
     const bars: number[] = [];
     for (let i = 0; i < 12; i++) {
@@ -120,7 +119,9 @@ export function useVoice(): UseVoiceReturn {
     animationRef.current = requestAnimationFrame(updateAudioLevel);
   }, []);
 
-  // ─── Speech Recognition ────────────────────────────────
+  // ─── Web Speech API: Live interim display only ──────────
+  // This is a bonus — if it works, user sees live text while recording.
+  // If it fails, no problem — Whisper handles the real transcription.
 
   const startSpeechRecognition = useCallback(() => {
     if (!isSpeechSupported) return;
@@ -156,54 +157,26 @@ export function useVoice(): UseVoiceReturn {
         setInterimTranscript(interim);
       };
 
-      recognition.onerror = (event: Event & { error: string }) => {
-        const err = event.error;
-
-        // 'no-speech' and 'aborted' are expected — not real errors
-        if (err === 'no-speech' || err === 'aborted') return;
-
-        // Network error: Google speech servers unreachable (firewall, region, offline)
-        if (err === 'network') {
-          console.warn('Speech recognition: network error — Google servers unreachable. Will fall back to local Whisper.');
-          speechFailedRef.current = true;
-          setError('Speech recognition unavailable (network). Recording still works — transcription will use local processing.');
-          return;
-        }
-
-        // 'not-allowed': microphone permission denied
-        if (err === 'not-allowed') {
-          setError('Microphone access denied. Please allow microphone access in your browser settings.');
-          speechFailedRef.current = true;
-          return;
-        }
-
-        // 'audio-capture': no microphone found
-        if (err === 'audio-capture') {
-          setError('No microphone found. Please connect a microphone.');
-          speechFailedRef.current = true;
-          return;
-        }
-
-        // Other errors
-        console.warn('Speech recognition error:', err);
-        speechFailedRef.current = true;
+      // Silently handle errors — we don't depend on this
+      recognition.onerror = () => {
+        // Silently ignore — Whisper is the real transcription engine
       };
 
       recognition.onend = () => {
-        // Restart if still recording AND speech recognition hasn't failed
-        if (recognitionRef.current && isRecording && !speechFailedRef.current) {
+        // Restart if still recording (best effort)
+        if (recognitionRef.current && isRecording) {
           try {
             recognition.start();
           } catch {
-            // Already started
+            // Already started or not supported — ignore
           }
         }
       };
 
       recognitionRef.current = recognition;
       recognition.start();
-    } catch (err) {
-      console.warn('Failed to start speech recognition:', err);
+    } catch {
+      // Web Speech API not available — Whisper will handle everything
     }
   }, [isSpeechSupported, isRecording]);
 
@@ -221,7 +194,6 @@ export function useVoice(): UseVoiceReturn {
   const startRecording = useCallback(async () => {
     try {
       setError(null);
-      speechFailedRef.current = false;
       finalTranscriptRef.current = '';
       setTranscript('');
       setInterimTranscript('');
@@ -268,16 +240,18 @@ export function useVoice(): UseVoiceReturn {
 
       updateAudioLevel();
 
-      // Start speech recognition in parallel
+      // Start Web Speech API for live interim display (best effort)
       startSpeechRecognition();
     } catch (err) {
-      setError('Microphone access denied. Please allow microphone access.');
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes('NotAllowedError') || msg.includes('Permission')) {
+        setError('Microphone access denied. Please allow microphone access in your browser settings.');
+      }
       console.error('Recording error:', err);
     }
   }, [updateAudioLevel, startSpeechRecognition]);
 
   const stopRecording = useCallback(async (): Promise<VoiceRecording | null> => {
-    // Stop speech recognition first
     stopSpeechRecognition();
 
     return new Promise((resolve) => {
@@ -332,7 +306,6 @@ export function useVoice(): UseVoiceReturn {
         cancelAnimationFrame(animationRef.current);
         animationRef.current = null;
       }
-      // Pause speech recognition
       if (recognitionRef.current) {
         recognitionRef.current.abort();
       }
@@ -347,13 +320,11 @@ export function useVoice(): UseVoiceReturn {
         setDuration(prev => prev + 1);
       }, 1000);
       updateAudioLevel();
-      // Resume speech recognition
       startSpeechRecognition();
     }
   }, [updateAudioLevel, startSpeechRecognition]);
 
   const cancelRecording = useCallback(() => {
-    // Stop speech recognition
     stopSpeechRecognition();
 
     if (mediaRecorderRef.current?.state !== 'inactive') {
@@ -394,9 +365,9 @@ export function useVoice(): UseVoiceReturn {
     };
   }, []);
 
-  // Local Whisper fallback: run Whisper in-browser when Web Speech API is unavailable
+  // Local Whisper: primary transcription engine
   const transcribeWithWhisper = useCallback(async (audioBlob: Blob): Promise<string> => {
-    return transcribeWithLocalWhisper(audioBlob, { model: 'small', language: 'en' });
+    return transcribeWithLocalWhisper(audioBlob, { model: 'base', language: 'en' });
   }, []);
 
   return {

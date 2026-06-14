@@ -1,18 +1,5 @@
-Problem:
-Sometimes browser speech recognition fails with:
-"Speech recognition: network error — Google servers unreachable. Will fall back to local Whisper."
+Console AppwriteException
 
-Goals:
-1. Remove dependency on Google SpeechRecognition.
-2. Make Local Whisper the primary speech-to-text engine.
-3. Achieve near real-time transcription.
-4. Use WebGPU acceleration when available.
-5. Use Web Workers so the UI never freezes.
-6. Preload and cache the Whisper model on app startup.
-7. Optimize memory usage.
-8. Support English and Urdu.
-9. Automatically fall back to CPU/WASM if WebGPU is unavailable.
-10. Work in production on Chrome, Edge, and Firefox.
-11. Provide loading states, error handling, and cleanup logic.
-12. Use the fastest practical Whisper model while maintaining good accuracy.
-13. Follow production-grade architecture and best practices.
+
+
+Invalid document structure: Attribute "items['0']" has invalid type. Value must be a valid string and no longer than 110000 chars
