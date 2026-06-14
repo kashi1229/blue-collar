@@ -53,7 +53,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 6. Validate confidence
+    // 6. Normalize fields — AI sometimes returns "N/A" or "N/A" variants
+    const normalizeRef = (val: string): string => {
+      const trimmed = val.trim();
+      if (/^n\/?a$/i.test(trimmed) || trimmed === '-' || trimmed === 'N/A') return '';
+      return trimmed;
+    };
+
+    const codeRef = normalizeRef(String(result.codeReference));
+    const section = normalizeRef(String(result.section || ''));
+
+    // 7. Validate confidence
     const validConfidence = ['high', 'medium', 'low'].includes(result.confidence)
       ? result.confidence
       : 'medium';
@@ -61,8 +71,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       data: {
         answer: String(result.answer).slice(0, 3000),
-        codeReference: String(result.codeReference).slice(0, 100),
-        section: String(result.section || '').slice(0, 200),
+        codeReference: codeRef.slice(0, 100),
+        section: section.slice(0, 200),
         confidence: validConfidence,
       },
     });

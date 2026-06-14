@@ -97,6 +97,8 @@ Rules:
 - If the question is ambiguous, provide the most common interpretation
 - If you're not certain, lower the confidence level
 - Keep answers concise but complete
+- NEVER return "N/A" for codeReference or section — always provide a valid NEC reference
+- If you truly cannot find a specific code section, provide the closest relevant NEC reference and lower confidence to "low"
 
 You MUST respond with valid JSON in this exact format (no markdown, no code fences):
 {

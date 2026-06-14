@@ -448,10 +448,18 @@ export default function CodeLookupPage() {
 
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Badge variant="info">
-                    {result.codeReference}
-                  </Badge>
-                  {result.section && <span className="text-xs text-neutral-500">{result.section}</span>}
+                  {result.codeReference ? (
+                    <Badge variant="info">
+                      {result.codeReference}
+                    </Badge>
+                  ) : (
+                    <Badge variant="info">
+                      NEC Reference
+                    </Badge>
+                  )}
+                  {result.section && result.section !== 'N/A' && (
+                    <span className="text-xs text-neutral-500">{result.section}</span>
+                  )}
                 </div>
                 <button
                   onClick={() => handleFollowUp(result.question)}
