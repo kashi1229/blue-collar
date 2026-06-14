@@ -105,36 +105,53 @@ export async function createQuote(data: {
   status: Quote['status'];
   notes?: string;
 }) {
+  // Appwrite string[] requires JSON-serialized items
+  const serializedItems = data.items.map(item => JSON.stringify(item));
   return databases().createDocument(
     appwriteConfig.databaseId,
     appwriteConfig.collections.quotes,
     'unique()',
-    data
+    { ...data, items: serializedItems }
   );
 }
 
 export async function getQuotes(jobId: string) {
-  return databases().listDocuments(
+  const result = await databases().listDocuments(
     appwriteConfig.databaseId,
     appwriteConfig.collections.quotes,
     [Query.equal('jobId', jobId), Query.orderDesc('$id')]
   );
+  // Deserialize items from JSON strings
+  result.documents = result.documents.map(doc => ({
+    ...doc,
+    items: (doc.items as string[]).map(item => JSON.parse(item)),
+  }));
+  return result;
 }
 
 export async function getQuote(quoteId: string) {
-  return databases().getDocument(
+  const doc = await databases().getDocument(
     appwriteConfig.databaseId,
     appwriteConfig.collections.quotes,
     quoteId
   );
+  // Deserialize items from JSON strings
+  return {
+    ...doc,
+    items: (doc.items as string[]).map(item => JSON.parse(item)),
+  };
 }
 
 export async function updateQuote(quoteId: string, data: Partial<Quote>) {
+  const updateData = { ...data };
+  if (updateData.items) {
+    updateData.items = updateData.items.map(item => JSON.stringify(item)) as unknown as Quote['items'];
+  }
   return databases().updateDocument(
     appwriteConfig.databaseId,
     appwriteConfig.collections.quotes,
     quoteId,
-    data
+    updateData
   );
 }
 
@@ -156,37 +173,57 @@ export async function createInvoice(data: {
   status?: Invoice['status'];
   dueDate?: string;
   notes?: string;
-}) {
+  }) {
+  // Appwrite string[] requires JSON-serialized items
+  const serializedData = { ...data };
+  if (serializedData.items) {
+    serializedData.items = serializedData.items.map(item => JSON.stringify(item)) as unknown as Invoice['items'];
+  }
   return databases().createDocument(
     appwriteConfig.databaseId,
     appwriteConfig.collections.invoices,
     'unique()',
-    data
+    serializedData
   );
 }
 
 export async function getInvoices(userId: string) {
-  return databases().listDocuments(
+  const result = await databases().listDocuments(
     appwriteConfig.databaseId,
     appwriteConfig.collections.invoices,
     [Query.equal('userId', userId), Query.orderDesc('$id')]
   );
+  // Deserialize items from JSON strings
+  result.documents = result.documents.map(doc => ({
+    ...doc,
+    items: (doc.items as string[]).map(item => JSON.parse(item)),
+  }));
+  return result;
 }
 
 export async function getInvoice(invoiceId: string) {
-  return databases().getDocument(
+  const doc = await databases().getDocument(
     appwriteConfig.databaseId,
     appwriteConfig.collections.invoices,
     invoiceId
   );
+  // Deserialize items from JSON strings
+  return {
+    ...doc,
+    items: (doc.items as string[]).map(item => JSON.parse(item)),
+  };
 }
 
 export async function updateInvoice(invoiceId: string, data: Partial<Invoice>) {
+  const updateData = { ...data };
+  if (updateData.items) {
+    updateData.items = updateData.items.map(item => JSON.stringify(item)) as unknown as Invoice['items'];
+  }
   return databases().updateDocument(
     appwriteConfig.databaseId,
     appwriteConfig.collections.invoices,
     invoiceId,
-    data
+    updateData
   );
 }
 
