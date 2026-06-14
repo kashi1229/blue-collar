@@ -1,54 +1,68 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import {
-  MessageSquare, Send, Mic, MicOff, Sparkles,
-  Search,
+  MessageSquare, ArrowLeft, UserPlus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Modal } from '@/components/ui/modal';
 import { useVoice } from '@/hooks/use-voice';
+import { useAI } from '@/hooks/use-ai';
 import { useAuth } from '@/hooks/use-auth';
 import { useRealtime } from '@/hooks/use-realtime';
-import { getMessages, createMessage } from '@/lib/database';
+import { getMessages, deleteMessage } from '@/lib/database';
+import { authFetch } from '@/lib/auth-fetch';
 import { cn } from '@/lib/utils';
+import {
+  loadAutoResponseConfig,
+  isWithinBusinessHours,
+} from '@/components/messages/auto-response-config';
+import { ContactList, type Contact } from '@/components/messages/contact-list';
+import { MessageThread } from '@/components/messages/message-thread';
+import { MessageInput } from '@/components/messages/message-input';
+import { AutoResponseConfigPanel } from '@/components/messages/auto-response-config';
 import toast from 'react-hot-toast';
 import type { ClientMessage } from '@/types';
 
-interface Contact {
-  phone: string;
-  name: string;
-  lastMessage: string;
-  time: string;
-  unread: number;
-}
-
 export default function MessagesPage() {
   const { user } = useAuth();
+  const { generateMessageResponse } = useAI();
+  const {
+    isRecording,
+    isTranscribing,
+    startRecording,
+    stopRecording,
+    transcribeWithWhisper,
+  } = useVoice();
+
   const [messages, setMessages] = useState<ClientMessage[]>([]);
   const [selectedPhone, setSelectedPhone] = useState<string | null>(null);
-  const [newMessage, setNewMessage] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const { isRecording, startRecording, stopRecording } = useVoice();
+  const [showNewConversation, setShowNewConversation] = useState(false);
+  const [newPhone, setNewPhone] = useState('');
+  const [newName, setNewName] = useState('');
+  const [sendLoading, setSendLoading] = useState(false);
+  const [voiceText, setVoiceText] = useState('');
 
-  // Real-time: new inbound messages appear instantly
-  useRealtime({
-    collection: 'messages',
-    onCreate: (payload) => {
-      const msg = payload as unknown as ClientMessage;
-      if (msg.userId === user?.$id && msg.direction === 'inbound') {
-        setMessages(prev => {
-          // Avoid duplicates
-          if (prev.some(m => m.$id === msg.$id)) return prev;
-          return [...prev, msg];
-        });
-        toast.success(`New message from ${msg.clientName || msg.clientPhone}`);
-      }
-    },
-    enabled: !!user?.$id,
-  });
+  const generatingRef = useRef(false);
+  const selectedPhoneRef = useRef(selectedPhone);
+  const sendOutboundMessageRef = useRef<((phone: string, content: string, aiGenerated?: boolean, clientName?: string) => Promise<unknown>) | null>(null);
+  const generateMessageResponseRef = useRef(generateMessageResponse);
+  const userRef = useRef(user);
 
+  // Keep refs fresh without triggering re-renders
+  useEffect(() => {
+    selectedPhoneRef.current = selectedPhone;
+  }, [selectedPhone]);
+  useEffect(() => {
+    generateMessageResponseRef.current = generateMessageResponse;
+  }, [generateMessageResponse]);
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
+  // ─── Data Fetch ───────────────────────────────────────
   useEffect(() => {
     async function fetchMessages() {
       if (!user?.$id) return;
@@ -56,8 +70,23 @@ export default function MessagesPage() {
         const result = await getMessages(user.$id);
         setMessages(result.documents as unknown as ClientMessage[]);
         if (result.documents.length > 0) {
-          const phones = [...new Set(result.documents.map((m: unknown) => (m as ClientMessage).clientPhone))];
-          setSelectedPhone(phones[0]);
+          const phoneMap = new Map<string, ClientMessage>();
+          for (const doc of result.documents) {
+            const msg = doc as unknown as ClientMessage;
+            const existing = phoneMap.get(msg.clientPhone);
+            if (!existing || (msg.sentAt && existing.sentAt && new Date(msg.sentAt) > new Date(existing.sentAt))) {
+              phoneMap.set(msg.clientPhone, msg);
+            }
+          }
+          const sorted = [...phoneMap.entries()].sort((a, b) => {
+            if (a[1].sentAt && b[1].sentAt) {
+              return new Date(b[1].sentAt!).getTime() - new Date(a[1].sentAt!).getTime();
+            }
+            return 0;
+          });
+          if (sorted.length > 0) {
+            setSelectedPhone(sorted[0][0]);
+          }
         }
       } catch (error) {
         console.error('Failed to fetch messages:', error);
@@ -68,72 +97,257 @@ export default function MessagesPage() {
     fetchMessages();
   }, [user?.$id]);
 
-  const contacts: Contact[] = messages.reduce((acc: Contact[], msg) => {
-    const existing = acc.find(c => c.phone === msg.clientPhone);
-    if (existing) {
-      existing.lastMessage = msg.content;
-      existing.time = msg.sentAt ?? '';
-      if (msg.direction === 'inbound') existing.unread++;
-    } else {
-      acc.push({
-        phone: msg.clientPhone,
-        name: msg.clientName || msg.clientPhone,
-        lastMessage: msg.content,
-        time: msg.sentAt ?? '',
-        unread: msg.direction === 'inbound' ? 1 : 0,
+  // ─── Real-Time Subscription ───────────────────────────
+  useRealtime({
+    collection: 'messages',
+    onCreate: (payload) => {
+      const msg = payload as unknown as ClientMessage;
+      if (msg.userId === userRef.current?.$id) {
+        setMessages(prev => {
+          if (prev.some(m => m.$id === msg.$id)) return prev;
+          return [...prev, msg];
+        });
+
+        if (msg.direction === 'inbound') {
+          toast.success(`New message from ${msg.clientName || msg.clientPhone}`);
+
+          const config = loadAutoResponseConfig();
+          if (config.enabled && isWithinBusinessHours(config) && !generatingRef.current) {
+            handleAutoResponse(msg);
+          }
+        }
+      }
+    },
+    onDelete: (payload) => {
+      const msg = payload as unknown as ClientMessage;
+      if (msg.userId === userRef.current?.$id) {
+        setMessages(prev => prev.filter(m => m.$id !== msg.$id));
+      }
+    },
+    enabled: !!user?.$id,
+  });
+
+  // ─── Auto-Response ────────────────────────────────────
+  // Uses refs to avoid dependency on sendOutboundMessage/generateMessageResponse
+  const handleAutoResponse = useCallback((inboundMsg: ClientMessage) => {
+    const config = loadAutoResponseConfig();
+    if (!config.enabled || !isWithinBusinessHours(config)) return;
+    if (generatingRef.current) return;
+
+    generatingRef.current = true;
+    setIsGenerating(true);
+
+    setMessages(prev => {
+      const contextMsgs = prev
+        .filter(m => m.clientPhone === inboundMsg.clientPhone)
+        .slice(-6)
+        .map(m => `${m.direction === 'inbound' ? 'Client' : 'You'}: ${m.content}`);
+
+      generateMessageResponseRef.current(inboundMsg.content, {
+        clientName: inboundMsg.clientName || undefined,
+        recentMessages: contextMsgs,
+      }).then(result => {
+        if (result?.response && sendOutboundMessageRef.current) {
+          return sendOutboundMessageRef.current(inboundMsg.clientPhone, result.response, true, inboundMsg.clientName);
+        }
+      }).catch(err => {
+        console.error('Auto-response AI failed:', err);
+      }).finally(() => {
+        generatingRef.current = false;
+        setIsGenerating(false);
       });
-    }
-    return acc;
+
+      return prev;
+    });
   }, []);
+
+  // ─── Contact List ─────────────────────────────────────
+  const contacts: Contact[] = (() => {
+    const phoneMap = new Map<string, Contact>();
+    for (const msg of messages) {
+      const existing = phoneMap.get(msg.clientPhone);
+      if (existing) {
+        existing.lastMessage = msg.content;
+        if (msg.sentAt) existing.time = msg.sentAt;
+        if (msg.direction === 'inbound' && msg.sentAt) {
+          const existingTime = existing.time ? new Date(existing.time).getTime() : 0;
+          const msgTime = new Date(msg.sentAt).getTime();
+          if (msgTime > existingTime) {
+            existing.unread++;
+          }
+        }
+      } else {
+        phoneMap.set(msg.clientPhone, {
+          phone: msg.clientPhone,
+          name: msg.clientName || msg.clientPhone,
+          lastMessage: msg.content,
+          time: msg.sentAt ?? '',
+          unread: msg.direction === 'inbound' ? 1 : 0,
+        });
+      }
+    }
+    return [...phoneMap.values()];
+  })();
 
   const contactMessages = messages.filter(m => m.clientPhone === selectedPhone);
 
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [contactMessages.length]);
+  // ─── Send Message ─────────────────────────────────────
+  const sendOutboundMessage = useCallback(async (
+    phone: string,
+    content: string,
+    aiGenerated: boolean = false,
+    clientName?: string
+  ) => {
+    if (!user?.$id) return;
 
-  const handleSend = async () => {
-    if (!newMessage.trim() || !selectedPhone || !user?.$id) return;
     try {
-      const result = await createMessage({
-        userId: user.$id,
-        clientPhone: selectedPhone,
-        content: newMessage,
-        direction: 'outbound',
-        aiGenerated: false,
+      const response = await authFetch('/api/sms/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone,
+          message: content,
+          clientName: clientName || '',
+          aiGenerated,
+        }),
       });
-      setMessages(prev => [...prev, result as unknown as ClientMessage]);
-      setNewMessage('');
-      toast.success('Message sent!');
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Failed to send message');
+      }
+
+      const newMsg: ClientMessage = {
+        $id: result.data.$id,
+        userId: user.$id,
+        clientPhone: phone,
+        clientName: clientName || '',
+        direction: 'outbound',
+        content,
+        aiGenerated,
+        sentAt: new Date().toISOString(),
+      };
+
+      setMessages(prev => {
+        if (prev.some(m => m.$id === newMsg.$id)) return prev;
+        return [...prev, newMsg];
+      });
+
+      return result.data;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to send';
+      toast.error(msg);
+      throw err;
+    }
+  }, [user]);
+
+  // Keep ref fresh
+  useEffect(() => {
+    sendOutboundMessageRef.current = sendOutboundMessage;
+  }, [sendOutboundMessage]);
+
+  const handleSend = useCallback(async (content: string) => {
+    if (!selectedPhone || !user?.$id || sendLoading) return;
+    setSendLoading(true);
+    try {
+      await sendOutboundMessage(selectedPhone, content, false);
+      toast.success('Message sent');
     } catch {
-      toast.error('Failed to send message');
+      // Error already toasted in sendOutboundMessage
+    } finally {
+      setSendLoading(false);
     }
-  };
+  }, [selectedPhone, user, sendLoading, sendOutboundMessage]);
 
-  const handleAISuggest = async () => {
+  // ─── AI Suggest ───────────────────────────────────────
+  const handleAISuggest = useCallback(async () => {
+    if (!selectedPhone || isGenerating) return;
     setIsGenerating(true);
-    await new Promise(r => setTimeout(r, 1500));
-    const lastInbound = [...contactMessages].reverse().find(m => m.direction === 'inbound');
-    let suggestion = 'Thank you for reaching out! I\'ll get back to you shortly with more details.';
-    if (lastInbound?.content.includes('when')) {
-      suggestion = 'I can start this week! Would Monday or Tuesday work better for you?';
-    } else if (lastInbound?.content.includes('cost') || lastInbound?.content.includes('price')) {
-      suggestion = 'I\'ll send over a detailed estimate shortly. The typical range for this type of work is $500-$2,000 depending on scope.';
-    }
-    setNewMessage(suggestion);
-    setIsGenerating(false);
-    toast.success('AI suggestion ready!');
-  };
+    try {
+      const contextMsgs = contactMessages
+        .slice(-6)
+        .map(m => `${m.direction === 'inbound' ? 'Client' : 'You'}: ${m.content}`);
 
-  const handleVoice = async () => {
+      const lastInbound = [...contactMessages].reverse().find(m => m.direction === 'inbound');
+
+      const result = await generateMessageResponse(
+        lastInbound?.content || 'No recent client message',
+        {
+          clientName: contacts.find(c => c.phone === selectedPhone)?.name || undefined,
+          recentMessages: contextMsgs.length > 0 ? contextMsgs : undefined,
+        }
+      );
+
+      if (result?.response) {
+        toast.success('AI suggestion ready — edit and send');
+        return result.response;
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'AI suggestion failed';
+      toast.error(msg);
+    } finally {
+      setIsGenerating(false);
+    }
+    return undefined;
+  }, [selectedPhone, isGenerating, contactMessages, contacts, generateMessageResponse]);
+
+  // ─── Voice Input ──────────────────────────────────────
+  const handleToggleVoice = useCallback(async () => {
     if (isRecording) {
-      const rec = await stopRecording();
-      if (rec) setNewMessage('Can you send me the updated estimate?');
+      try {
+        const recording = await stopRecording();
+        if (recording?.blob) {
+          const text = await transcribeWithWhisper(recording.blob);
+          if (text.trim()) {
+            setVoiceText(text.trim());
+            toast.success('Voice transcribed');
+          } else {
+            toast.error('Could not understand the audio');
+          }
+        }
+      } catch {
+        toast.error('Voice transcription failed');
+      }
     } else {
       await startRecording();
     }
-  };
+  }, [isRecording, stopRecording, startRecording, transcribeWithWhisper]);
 
+  // ─── Delete Message ───────────────────────────────────
+  const handleDeleteMessage = useCallback(async (messageId: string) => {
+    try {
+      await deleteMessage(messageId);
+      setMessages(prev => prev.filter(m => m.$id !== messageId));
+      toast.success('Message deleted');
+    } catch {
+      toast.error('Failed to delete message');
+    }
+  }, []);
+
+  // ─── New Conversation ─────────────────────────────────
+  const handleNewConversation = useCallback(() => {
+    setNewPhone('');
+    setNewName('');
+    setShowNewConversation(true);
+  }, []);
+
+  const handleCreateConversation = useCallback(() => {
+    if (!newPhone.trim()) {
+      toast.error('Phone number is required');
+      return;
+    }
+    const cleaned = newPhone.replace(/\D/g, '');
+    if (cleaned.length < 7) {
+      toast.error('Enter a valid phone number');
+      return;
+    }
+    setSelectedPhone(cleaned);
+    setShowNewConversation(false);
+    toast.success('Conversation started');
+  }, [newPhone]);
+
+  // ─── Loading State ────────────────────────────────────
   if (isLoading) {
     return (
       <div className="flex h-[calc(100vh-8rem)] lg:h-[calc(100vh-4rem)] gap-0 -m-4 lg:-m-6">
@@ -152,135 +366,122 @@ export default function MessagesPage() {
 
   return (
     <div className="flex h-[calc(100vh-8rem)] lg:h-[calc(100vh-4rem)] gap-0 -m-4 lg:-m-6">
-      {/* Contact List */}
+      {/* ─── Contact List Sidebar ──────────────────── */}
       <div className={cn(
-        'w-full lg:w-80 border-r border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 flex flex-col',
+        'w-full lg:w-80 border-r border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 flex flex-col flex-shrink-0',
         selectedPhone && 'hidden lg:flex'
       )}>
-        <div className="p-4 border-b border-neutral-200 dark:border-neutral-800">
-          <h2 className="font-semibold text-neutral-900 dark:text-white mb-3">Messages</h2>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
-            <input
-              placeholder="Search contacts..."
-              className="w-full h-9 pl-9 pr-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500"
-            />
-          </div>
-        </div>
-        <div className="flex-1 overflow-y-auto">
-          {contacts.length === 0 ? (
-            <div className="p-4 text-center text-sm text-neutral-500">
-              No conversations yet
-            </div>
-          ) : (
-            contacts.map(contact => (
-              <button
-                key={contact.phone}
-                onClick={() => setSelectedPhone(contact.phone)}
-                className={cn(
-                  'w-full p-4 text-left hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-colors border-b border-neutral-100 dark:border-neutral-800/50',
-                  selectedPhone === contact.phone && 'bg-brand-500/5 border-l-2 border-l-brand-500'
-                )}
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="font-medium text-sm text-neutral-900 dark:text-white">{contact.name}</span>
-                </div>
-                <p className="text-xs text-neutral-500 truncate">{contact.lastMessage}</p>
-                {contact.unread > 0 && (
-                  <span className="inline-block h-4 w-4 rounded-full bg-brand-500 text-white text-[10px] flex items-center justify-center mt-1">
-                    {contact.unread}
-                  </span>
-                )}
-              </button>
-            ))
-          )}
-        </div>
+        <ContactList
+          contacts={contacts}
+          selectedPhone={selectedPhone}
+          onSelect={setSelectedPhone}
+          onNewConversation={handleNewConversation}
+        />
+        <AutoResponseConfigPanel />
       </div>
 
-      {/* Message Thread */}
+      {/* ─── Message Thread ────────────────────────── */}
       <div className={cn(
-        'flex-1 flex flex-col bg-neutral-50 dark:bg-neutral-950',
+        'flex-1 flex flex-col bg-neutral-50 dark:bg-neutral-950 min-w-0',
         !selectedPhone && 'hidden lg:flex'
       )}>
         {selectedPhone ? (
           <>
-            <div className="h-16 px-4 flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950">
-              <div className="flex items-center gap-3">
-                <button onClick={() => setSelectedPhone(null)} className="lg:hidden p-1 rounded text-neutral-500">
-                  ←
+            {/* Thread Header */}
+            <div className="h-14 px-4 flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 flex-shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  onClick={() => setSelectedPhone(null)}
+                  className="lg:hidden p-1.5 rounded-lg text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                >
+                  <ArrowLeft className="h-4 w-4" />
                 </button>
-                <div>
-                  <h3 className="font-medium text-neutral-900 dark:text-white text-sm">{contacts.find(c => c.phone === selectedPhone)?.name || selectedPhone}</h3>
-                  <p className="text-xs text-neutral-500">{selectedPhone}</p>
+                <div className="min-w-0">
+                  <h3 className="font-medium text-neutral-900 dark:text-white text-sm truncate">
+                    {contacts.find(c => c.phone === selectedPhone)?.name || selectedPhone}
+                  </h3>
+                  <p className="text-xs text-neutral-500 truncate">{selectedPhone}</p>
                 </div>
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-3">
-              {contactMessages.map(msg => (
-                <div key={msg.$id} className={cn('flex', msg.direction === 'outbound' ? 'justify-end' : 'justify-start')}>
-                  <div className={cn(
-                    'max-w-[75%] rounded-2xl px-4 py-2.5 text-sm',
-                    msg.direction === 'outbound'
-                      ? 'bg-brand-500 text-white rounded-br-md'
-                      : 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-200 dark:border-neutral-700 rounded-bl-md'
-                  )}>
-                    <p>{msg.content}</p>
-                    <div className={cn(
-                      'flex items-center gap-1 mt-1 text-[10px]',
-                      msg.direction === 'outbound' ? 'text-brand-100 justify-end' : 'text-neutral-400'
-                    )}>
-                      {msg.aiGenerated && <Sparkles className="h-2.5 w-2.5" />}
-                      <span>{msg.sentAt ? new Date(msg.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-              {isGenerating && (
-                <div className="flex justify-start">
-                  <div className="bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-2xl rounded-bl-md px-4 py-3">
-                    <div className="flex gap-1">
-                      <div className="h-2 w-2 bg-brand-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                      <div className="h-2 w-2 bg-brand-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                      <div className="h-2 w-2 bg-brand-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                    </div>
-                  </div>
-                </div>
-              )}
-              <div ref={messagesEndRef} />
-            </div>
+            {/* Messages */}
+            <MessageThread
+              messages={contactMessages}
+              isGenerating={isGenerating}
+              onDeleteMessage={handleDeleteMessage}
+            />
 
-            <div className="p-3 border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950">
-              <div className="flex gap-2">
-                <Button variant="ghost" size="sm" onClick={handleVoice}>
-                  {isRecording ? <MicOff className="h-4 w-4 text-error-500" /> : <Mic className="h-4 w-4" />}
-                </Button>
-                <Button variant="ghost" size="sm" onClick={handleAISuggest} disabled={isGenerating}>
-                  <Sparkles className="h-4 w-4 text-brand-500" />
-                </Button>
-                <input
-                  value={newMessage}
-                  onChange={e => setNewMessage(e.target.value)}
-                  onKeyDown={e => e.key === 'Enter' && handleSend()}
-                  placeholder="Type a message..."
-                  className="flex-1 h-10 px-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500"
-                />
-                <Button size="sm" onClick={handleSend} disabled={!newMessage.trim()}>
-                  <Send className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
+            {/* Input */}
+            <MessageInput
+              onSend={handleSend}
+              onAISuggest={handleAISuggest}
+              onToggleVoice={handleToggleVoice}
+              isGenerating={isGenerating}
+              isRecording={isRecording}
+              isTranscribing={isTranscribing}
+              voiceText={voiceText}
+              disabled={sendLoading}
+            />
           </>
         ) : (
           <div className="flex-1 flex items-center justify-center">
             <div className="text-center">
               <MessageSquare className="h-12 w-12 text-neutral-300 dark:text-neutral-700 mx-auto mb-4" />
               <h3 className="text-lg font-semibold text-neutral-900 dark:text-white mb-2">Select a Conversation</h3>
-              <p className="text-sm text-neutral-500">Choose a contact to view messages</p>
+              <p className="text-sm text-neutral-500 mb-4">Choose a contact to view messages</p>
+              <Button variant="secondary" size="sm" onClick={handleNewConversation}>
+                <UserPlus className="h-4 w-4 mr-1.5" />
+                New Conversation
+              </Button>
             </div>
           </div>
         )}
       </div>
+
+      {/* ─── New Conversation Modal ────────────────── */}
+      <Modal
+        isOpen={showNewConversation}
+        onClose={() => setShowNewConversation(false)}
+        title="New Conversation"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+              Phone Number *
+            </label>
+            <input
+              type="tel"
+              value={newPhone}
+              onChange={e => setNewPhone(e.target.value)}
+              placeholder="(555) 123-4567"
+              className="w-full h-10 px-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500"
+              autoFocus
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+              Client Name
+            </label>
+            <input
+              type="text"
+              value={newName}
+              onChange={e => setNewName(e.target.value)}
+              placeholder="John Smith"
+              className="w-full h-10 px-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500"
+            />
+          </div>
+          <div className="flex gap-2 justify-end">
+            <Button variant="ghost" size="sm" onClick={() => setShowNewConversation(false)}>
+              Cancel
+            </Button>
+            <Button size="sm" onClick={handleCreateConversation} disabled={!newPhone.trim()}>
+              Start Chat
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -4,11 +4,17 @@ import { useCallback } from 'react';
 import { authFetch } from '@/lib/auth-fetch';
 import type { AIQuoteResult, AICodeResult, AIPartResult, AIMessageResult } from '@/types';
 
+export interface MessageContext {
+  clientName?: string;
+  jobTitle?: string;
+  recentMessages?: string[];
+}
+
 interface UseAIReturn {
   generateQuote: (transcription: string) => Promise<AIQuoteResult>;
   lookupCode: (question: string) => Promise<AICodeResult>;
   findParts: (description: string) => Promise<AIPartResult[]>;
-  generateMessageResponse: (message: string, context?: string) => Promise<AIMessageResult>;
+  generateMessageResponse: (message: string, context?: MessageContext) => Promise<AIMessageResult>;
   transcribeAudio: (audioBlob: Blob) => Promise<string>;
 }
 
@@ -61,11 +67,11 @@ export function useAI(): UseAIReturn {
     return result.data;
   }, []);
 
-  const generateMessageResponse = useCallback(async (message: string, context?: string): Promise<AIMessageResult> => {
+  const generateMessageResponse = useCallback(async (message: string, context?: MessageContext): Promise<AIMessageResult> => {
     const response = await authFetch('/api/ai/message', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message, context }),
+      body: JSON.stringify({ message, context: context || undefined }),
     });
 
     const result = await response.json();

@@ -311,3 +311,11 @@ export async function getMessages(userId: string, jobFilters?: string[]) {
     queries
   );
 }
+
+export async function deleteMessage(documentId: string) {
+  return databases().deleteDocument(
+    appwriteConfig.databaseId,
+    appwriteConfig.collections.messages,
+    documentId
+  );
+}

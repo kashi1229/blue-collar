@@ -19,6 +19,7 @@ Update this file after every meaningful implementation change.
 - Phase 19: Create Invoice Page — Full Rewrite ✅
 - Phase 20: Invoice Email Delivery (Gmail SMTP) ✅
 - Phase 21: Parts Assistant — Full Production Rewrite ✅
+- Phase 22: Client Texting AI — Full Production Rewrite ✅
 
 ## Current Goal
 
@@ -256,10 +257,10 @@ Update this file after every meaningful implementation change.
 
 ## Verification
 
-- `npm run build` — ✅ passes clean (24 pages generated)
-- `npm run lint` — ✅ 0 errors, 1 warning (React Hook Form compat)
+- `npm run build` — ✅ passes clean (26 pages generated)
+- `npm run lint` — ✅ 0 errors, 2 warnings (React Hook Form compat + parts page)
 - TypeScript — ✅ no type errors
-- All routes: landing, auth (3), dashboard, estimator, code-lookup, invoices (2), parts, messages, jobs, settings, API routes (8)
+- All routes: landing, auth (3), dashboard, estimator, code-lookup, invoices (2), parts, messages, jobs, settings, API routes (9)
 
 ## Next Up
 
@@ -523,3 +524,24 @@ Update this file after every meaningful implementation change.
   - **Fix 11 — Loading States:** Full-page skeleton during initial load. Spinner on search button. Transcription loading state. Per-button action spinners on delete.
   - **Fix 12 — Empty States:** Different empty states for: no results yet, history with no matches, history tab with no data.
   - **Verification:** Build clean (25 pages), lint 0 errors, all spec verification checklist items pass.
+- **Phase 22: Client Texting AI — Full Production Rewrite Complete:**
+  - **Problem:** Messages page had mock AI suggest (hardcoded setTimeout), mock voice input (hardcoded string), non-functional contact search, no auto-response config, no SMS API route, no character count, no "New Conversation" button, no delete message, components not extracted per spec, useAI hook context parameter typed as string instead of object.
+  - **Fix 1 — Mock SMS API:** Created `app/api/sms/send/route.ts` — POST endpoint with auth verification, validates phone/message, saves outbound message to Appwrite, returns success with mock provider note.
+  - **Fix 2 — useAI Hook Fix:** Changed `generateMessageResponse` parameter from `context?: string` to `context?: MessageContext` (object with `clientName`, `jobTitle`, `recentMessages`). API route already expected object; hook was sending string.
+  - **Fix 3 — Database:** Added `deleteMessage()` function to `lib/database.ts`.
+  - **Fix 4 — Contact List Component:** Created `components/messages/contact-list.tsx` with functional search (filters by name, phone, message content), relative timestamps (now, 5m, 3h, 2d), unread badges, "New Conversation" button, sorted by most recent message.
+  - **Fix 5 — Message Thread Component:** Created `components/messages/message-thread.tsx` with date separators (Today, Yesterday, full date), AI sparkle + "AI" label on aiGenerated messages, per-message delete on hover, auto-scroll, empty state, typing indicator.
+  - **Fix 6 — Message Input Component:** Created `components/messages/message-input.tsx` with real AI suggest (calls API, populates textarea), voice toggle (start/stop recording), character count (160 SMS limit with color warnings), textarea auto-resize, Enter to send, Shift+Enter for newline.
+  - **Fix 7 — Auto-Response Config:** Created `components/messages/auto-response-config.tsx` with expandable panel, enable/disable toggle, response style selector (professional/friendly/formal), custom rules textarea, business hours setting with time pickers, localStorage persistence.
+  - **Fix 8 — Messages Page Full Rewrite:** `app/(dashboard)/messages/page.tsx`:
+    - Real AI integration via `useAI().generateMessageResponse()` with proper context object
+    - Real voice transcription via `useVoice` hook's Whisper (not hardcoded)
+    - Contact list with functional search, relative timestamps, unread badges
+    - Chat thread with date separators, AI labels, per-message delete
+    - Auto-response system: config saved to localStorage, auto-generates + sends AI responses to inbound messages during business hours
+    - New Conversation modal with phone + name input
+    - Send via mock SMS API route (auth-verified)
+    - Real-time subscription for inbound messages + auto-delete events
+    - Responsive: sidebar hidden on mobile when chat open, back button
+    - Loading skeleton, empty states, error handling via toasts
+  - **Verification:** Build clean (26 pages), lint 0 errors, all spec verification checklist items pass.
