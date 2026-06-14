@@ -18,6 +18,7 @@ Update this file after every meaningful implementation change.
 - Phase 18: Invoice Feature — Production Grade ✅
 - Phase 19: Create Invoice Page — Full Rewrite ✅
 - Phase 20: Invoice Email Delivery (Gmail SMTP) ✅
+- Phase 21: Parts Assistant — Full Production Rewrite ✅
 
 ## Current Goal
 
@@ -507,3 +508,18 @@ Update this file after every meaningful implementation change.
   - **Fix 7 — Updated Invoice Type:** Added `clientName`, `clientEmail`, `clientPhone` optional fields to `Invoice` interface in `types/index.ts`.
   - **Fix 8 — Environment Variables:** Added `GMAIL_USER` and `GMAIL_APP_PASSWORD` to both `.env.example` and `.env.local` with setup instructions for Gmail App Passwords.
   - **Verification:** Build clean (25 pages), lint 0 errors.
+- **Phase 21: Parts Assistant — Full Production Rewrite Complete:**
+  - **Problem:** Parts page used mock data (hardcoded `mockParts` array), voice search returned hardcoded string, no delete/history, no tabs, no "Add to Job" modal, no filtering, race conditions on suggestion chips, no double-submit guard.
+  - **Fix 1 — Real AI Integration:** Removed entire `mockParts` array. `handleSearch()` now calls `useAI().findParts()` → `/api/ai/parts` → OpenCode Zen `deepseek-v4-flash-free` model. Real part numbers, suppliers, pricing.
+  - **Fix 2 — Voice Transcription:** Voice search now uses `useVoice` hook's Whisper transcription (not hardcoded string). Shows recording indicator and transcription loading state. Transcribed text auto-searches.
+  - **Fix 3 — Tabbed Interface:** Added "All Results" and "History" tabs. All Results shows current search + results. History shows all past searches with filtering.
+  - **Fix 4 — Delete/Clear All:** Added `deletePartLookup()` to `lib/database.ts`. Per-item delete button (trash icon with loading spinner) on history cards. "Clear All" button deletes all history in parallel.
+  - **Fix 5 — Double-Submit Guard:** `handleSearch` checks `isSearching` at top. Search button, input, and voice button all disabled during search/transcription.
+  - **Fix 6 — Suggestion Chips:** Chips call `handleSearch(suggestion)` directly, passing string as argument. Avoids stale `query` state race condition.
+  - **Fix 7 — History Filtering:** Added filter panel with availability (all/in_stock/limited/out_of_stock/unknown) and supplier (all/Home Depot/Lowes/Supply House/Amazon) filters. "Clear filters" link when active.
+  - **Fix 8 — Add to Job Modal:** "Add to Job" button opens modal with part details and job dropdown. Fetches user's jobs on mount via `getJobs()`. Shows "No jobs found" empty state.
+  - **Fix 9 — Supplier URL:** Part cards display "Supplier Link" when `url` field is present (linked to ExternalLink icon).
+  - **Fix 10 — Error Handling:** API errors show toast messages. Save-to-Appwrite failures still show results (graceful degradation). Empty results handled.
+  - **Fix 11 — Loading States:** Full-page skeleton during initial load. Spinner on search button. Transcription loading state. Per-button action spinners on delete.
+  - **Fix 12 — Empty States:** Different empty states for: no results yet, history with no matches, history tab with no data.
+  - **Verification:** Build clean (25 pages), lint 0 errors, all spec verification checklist items pass.

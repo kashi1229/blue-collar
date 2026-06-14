@@ -254,6 +254,14 @@ export async function getPartLookups(userId: string) {
   );
 }
 
+export async function deletePartLookup(documentId: string) {
+  return databases().deleteDocument(
+    appwriteConfig.databaseId,
+    appwriteConfig.collections.parts,
+    documentId
+  );
+}
+
 // ─── Code Lookups ────────────────────────────────────────
 
 export async function createCodeLookup(data: Omit<CodeLookup, '$id'>) {
