@@ -2,4 +2,10 @@ Console AppwriteException
 
 
 
-Invalid document structure: Attribute "items['0']" has invalid type. Value must be a valid string and no longer than 110000 chars
+Invalid document structure: Unknown attribute: "clientName"
+Call Stack
+3
+
+Show 2 ignore-listed frame(s)
+Generator.next
+<anonymous>

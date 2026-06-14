@@ -256,20 +256,23 @@ Generated from completed jobs or accepted quotes. Links to Stripe for payment pr
 | # | Attribute | Type | Required | Default | Description |
 |---|---|---|---|---|---|
 | 1 | `$id` | string (auto) | yes | `unique()` | Document ID |
-| 2 | `jobId` | string | yes | - | Parent job ID. Foreign key to `jobs.$id`. |
+| 2 | `jobId` | string | no | `""` | Parent job ID. Foreign key to `jobs.$id`. Optional — blank invoices may not be linked to a job. |
 | 3 | `userId` | string | yes | - | Owner's user ID. Foreign key to `users.$id`. |
 | 4 | `quoteId` | string | no | `""` | Source quote ID. Foreign key to `quotes.$id`. Optional link. |
-| 5 | `items` | string[] | yes | `[]` | JSON-serialized LineItem objects (same schema as quotes) |
-| 6 | `subtotal` | float | yes | `0` | Sum of line item totals |
-| 7 | `tax` | float | yes | `0` | Tax amount |
-| 8 | `taxRate` | float | yes | `0.08` | Tax rate |
-| 9 | `total` | float | yes | `0` | Final amount (subtotal + tax) |
-| 10 | `stripePaymentId` | string | no | `""` | Stripe Checkout Session ID or Payment Intent ID |
-| 11 | `status` | string | no | `"draft"` | Invoice status (see values below) |
-| 12 | `dueDate` | string | yes | - | ISO 8601 timestamp of payment due date |
-| 13 | `notes` | string | no | `""` | Payment terms or notes |
-| 14 | `createdAt` | string | yes | `now()` | ISO 8601 timestamp |
-| 15 | `paidAt` | string | no | `null` | ISO 8601 timestamp. Set when Stripe webhook confirms payment. |
+| 5 | `clientName` | string | no | `""` | Client's full name |
+| 6 | `clientEmail` | string | no | `""` | Client's email address |
+| 7 | `clientPhone` | string | no | `""` | Client's phone number |
+| 8 | `items` | string[] | yes | `[]` | JSON-serialized LineItem objects (same schema as quotes) |
+| 9 | `subtotal` | float | yes | `0` | Sum of line item totals |
+| 10 | `tax` | float | yes | `0` | Tax amount |
+| 11 | `taxRate` | float | yes | `0.08` | Tax rate |
+| 12 | `total` | float | yes | `0` | Final amount (subtotal + tax) |
+| 13 | `stripePaymentId` | string | no | `""` | Stripe Checkout Session ID or Payment Intent ID |
+| 14 | `status` | string | no | `"draft"` | Invoice status (see values below) |
+| 15 | `dueDate` | string | yes | - | ISO 8601 timestamp of payment due date |
+| 16 | `notes` | string | no | `""` | Payment terms or notes |
+| 17 | `createdAt` | string | yes | `now()` | ISO 8601 timestamp |
+| 18 | `paidAt` | string | no | `null` | ISO 8601 timestamp. Set when Stripe webhook confirms payment. |
 
 ### Invoice Status Values
 
@@ -558,9 +561,9 @@ Every actual query in the codebase and which index it uses:
    │ userId ──┤ │ userId ──┤ │ userId ──┤ │ userId ──┤ │ userId ──┤ │ userId ──┤
    │ title    │ │ jobId ───┤ │ jobId ───┤ │ desc     │ │ question │ │ jobId    │
    │ status   │ │ items[]  │ │ quoteId  │ │ partNum  │ │ answer   │ │ clientPh │
-   │ client*  │ │ total    │ │ items[]  │ │ name     │ │ codeRef  │ │ direction│
-   │ address  │ │ status   │ │ total    │ │ supplier │ │ section  │ │ content  │
-   │ amounts  │ │ pdfUrl   │ │ status   │ │ price    │ │          │ │ aiGen    │
+   │ client*  │ │ total    │ │ client*  │ │ name     │ │ codeRef  │ │ direction│
+   │ address  │ │ status   │ │ items[]  │ │ supplier │ │ section  │ │ content  │
+   │ amounts  │ │ pdfUrl   │ │ total    │ │ price    │ │          │ │ aiGen    │
    │          │ │ notes    │ │ stripeId │ │ availab  │ │          │ │ sentAt   │
    └──────────┘ └──────────┘ │ dueDate  │ └──────────┘ └──────────┘ └──────────┘
                               │ paidAt   │

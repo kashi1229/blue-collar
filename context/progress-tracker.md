@@ -16,6 +16,7 @@ Update this file after every meaningful implementation change.
 - Phase 16: Production-Grade Whisper (WebGPU + Preload) ✅
 - Phase 17: Code Lookup Voice Transcription Fix ✅
 - Phase 18: Invoice Feature — Production Grade ✅
+- Phase 19: Create Invoice Page — Full Rewrite ✅
 
 ## Current Goal
 
@@ -439,4 +440,22 @@ Update this file after every meaningful implementation change.
     - **Edge cases:** Filters out empty items before saving, quantity min 1, price min 0, quantity/price disabled states.
     - **Buttons disabled:** Save/Send buttons disabled when client name empty or no valid items.
     - **Proper fields:** Saves subtotal, tax, taxRate (0.08) to Appwrite.
+  - **Verification:** Build clean (24 pages), lint 0 errors.
+- **Phase 19: Create Invoice Page — Full Rewrite Complete:**
+  - **Problem:** Create invoice page was missing key features from spec: no job/quote selection, hardcoded 8% tax rate, no unsaved changes warning, no send confirmation, no email/phone validation, no loading states, no keyboard shortcuts.
+  - **Fix 1 — Job & Quote Selection:** Added "Link to Job & Quote" card with two dropdowns:
+    - Job dropdown fetches user's jobs from Appwrite on mount via `getJobs()`
+    - Quote dropdown fetches quotes for selected job via `getQuotes()`
+    - Selecting a job auto-populates client name, email, phone from job data
+    - Selecting a quote auto-populates line items, tax rate, and notes from quote data
+    - Shows badge with linked job name and quote status
+    - Graceful empty states: "No jobs found" message, "Select a job first" for quotes
+  - **Fix 2 — Editable Tax Rate:** Tax rate is now an inline number input (default 8%), user can change it per-invoice. Totals recalculate reactively.
+  - **Fix 3 — Unsaved Changes Warning:** Tracks form dirty state via `hasUnsavedChanges` ref. Shows browser `beforeunload` warning on close/refresh. Shows custom modal on back navigation with three options: Stay, Save Draft & Leave, Discard.
+  - **Fix 4 — Send Confirmation Modal:** Clicking "Send Invoice" now opens a confirmation modal showing client name, total, and due date before actually sending. Prevents accidental sends.
+  - **Fix 5 — Validation:** Client name required (red indicator). Email format validated (shows error if invalid). Phone format validated (7+ digits). Due date has `min` attribute preventing past dates.
+  - **Fix 6 — Line Item UX:** Delete button appears on hover (group-hover) to reduce visual clutter. Quantity enforced to integers (floor on blur). Price enforced to non-negative (on blur). Empty items excluded from totals and save. Hint text about empty items.
+  - **Fix 7 — Keyboard Shortcut:** Ctrl+S triggers Save as Draft (via hidden button click pattern to avoid stale closure issues).
+  - **Fix 8 — Loading State:** Full-page skeleton while jobs are being fetched on mount.
+  - **Fix 9 — Job & Quote Optional:** `jobId` only included in API call when a job is selected. Updated `appwrite-schemas.md` to mark `jobId` as optional (was incorrectly required).
   - **Verification:** Build clean (24 pages), lint 0 errors.
