@@ -61,7 +61,8 @@ Stores user profile and business information. This is the root collection — ev
 | 6 | `serviceArea` | string | no | `""` | City and State where the user operates (e.g., "Austin, TX"). |
 | 7 | `phone` | string | no | `""` | Business phone number. |
 | 8 | `plan` | string | no | `"starter"` | Subscription plan. One of: `starter`, `pro`, `business`. |
-| 9 | `createdAt` | string | yes | `now()` | ISO 8601 timestamp of when the user was created. |
+| 9 | `avatarUrl` | string | no | `""` | Cloudinary avatar image URL. |
+| 10 | `createdAt` | string | yes | `now()` | ISO 8601 timestamp of when the user was created. |
 
 ### Indexes
 
@@ -89,7 +90,7 @@ Stores user profile and business information. This is the root collection — ev
 
 ### Notes
 
-- User data is stored in **two places**: Appwrite Auth (name, email) and the `users` collection (businessName, trade, serviceArea, phone, plan).
+- User data is stored in **two places**: Appwrite Auth (name, email) and the `users` collection (businessName, trade, serviceArea, phone, plan, avatarUrl).
 - `lib/auth.ts` reads from the Appwrite Auth session, not the database collection, for the current user.
 - The `users` collection stores persistent business data that survives session changes.
 

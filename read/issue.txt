@@ -1,19 +1,2 @@
-Console Error
-
-
-
-Invalid upload request: Transformation parameter is not allowed when using unsigned upload. Only upload_preset,callback,public_id,folder,asset_folder,tags,context,metadata,face_coordinates,custom_coordinates,source,filename_override,manifest_transformation,manifest_json,template,template_vars,regions,public_id_prefix upload parameters are allowed.
-lib/cloudinary.ts (69:13) @ uploadImage
-
-
-  67 |     }
-  68 |     if (response.status === 400) {
-> 69 |       throw new Error(`Invalid upload request: ${message || 'Bad request'}`);
-     |             ^
-  70 |     }
-  71 |     if (response.status === 413) {
-  72 |       throw new Error('File is too large for Cloudinary. Maximum size is 10MB.');
-Call Stack
-2
-
-uploadImage
+[browser] Failed to create user document in database: AppwriteException: Invalid document structure: Unknown attribute: "createdAt"
+    at Generator.next (<anonymous>) (lib/auth.ts:100:15)

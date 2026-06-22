@@ -45,11 +45,35 @@ export async function requireAuth(): Promise<User> {
 // ─── Update User Prefs ───────────────────────────────────
 
 /**
+ * Attributes that exist in the Appwrite `users` collection schema.
+ * Used to filter out any extra keys from Auth prefs before syncing to the DB.
+ * Appwrite rejects documents that contain attributes not in the schema.
+ */
+const DB_USER_ATTRIBUTES = [
+  'email', 'name', 'businessName', 'trade', 'serviceArea',
+  'phone', 'plan', 'avatarUrl', 'createdAt',
+] as const;
+
+function pickDbAttrs(source: Record<string, unknown>): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const key of DB_USER_ATTRIBUTES) {
+    if (key in source && source[key] !== undefined && source[key] !== null) {
+      result[key] = String(source[key]);
+    }
+  }
+  return result;
+}
+
+/**
  * Updates user preferences in BOTH Appwrite Auth prefs AND the users
  * database collection. Auth prefs are what the SDK returns from
  * account.get(). The DB collection is what other queries read from.
  *
  * If the user document doesn't exist yet (first onboarding), it creates one.
+ *
+ * IMPORTANT: All attributes in DB_USER_ATTRIBUTES MUST exist in the Appwrite
+ * users collection schema. Add missing attributes in Appwrite Console →
+ * Database → users collection → Attributes → String, max 2048 chars.
  */
 export async function updateUserPrefs(
   prefs: Partial<Pick<User, 'businessName' | 'trade' | 'serviceArea' | 'phone' | 'plan' | 'avatarUrl'>>
@@ -65,32 +89,38 @@ export async function updateUserPrefs(
   });
 
   // 2. Sync to users database collection (what database queries read)
+  //    Only send attributes that exist in the DB schema — Appwrite rejects unknown keys
+  const mergedPrefs = { ...currentPrefs, ...prefs };
+  const dbData = pickDbAttrs(mergedPrefs);
+
   try {
     const databases = getAppwriteDatabases();
     await databases.updateDocument(
       appwriteConfig.databaseId,
       appwriteConfig.collections.users,
       current.$id,
-      { ...currentPrefs, ...prefs }
+      dbData
     );
-  } catch {
+  } catch (updateErr) {
     // Document may not exist yet — create it
+    const isNotFound = (updateErr as { code?: number })?.code === 404;
+    if (!isNotFound) {
+      console.warn('Failed to update user prefs in database:', updateErr);
+    }
     try {
       const databases = getAppwriteDatabases();
       await databases.createDocument(
         appwriteConfig.databaseId,
         appwriteConfig.collections.users,
-        current.$id, // Use auth user ID as document ID for upsert pattern
+        current.$id,
         {
+          ...dbData,
           email: current.email,
           name: current.name,
-          ...prefs,
-          createdAt: new Date().toISOString(),
         }
       );
-    } catch {
-      // If both fail, Auth prefs are still updated — that's the primary source
-      console.warn('Failed to sync user prefs to database collection');
+    } catch (createErr) {
+      console.error('Failed to create user document in database:', createErr);
     }
   }
 }
@@ -106,14 +136,17 @@ export async function updateUserName(name: string): Promise<void> {
 
   // Sync to database
   try {
+    const user = await account.get();
+    const userPrefs = (user.prefs || {}) as Record<string, string>;
+    const dbData = pickDbAttrs({ ...userPrefs, name });
     const databases = getAppwriteDatabases();
     await databases.updateDocument(
       appwriteConfig.databaseId,
       appwriteConfig.collections.users,
-      (await account.get()).$id,
-      { name }
+      user.$id,
+      dbData
     );
-  } catch {
-    console.warn('Failed to sync user name to database collection');
+  } catch (err) {
+    console.warn('Failed to sync user name to database collection:', err);
   }
 }
