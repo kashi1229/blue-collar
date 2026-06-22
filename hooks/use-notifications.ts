@@ -119,15 +119,15 @@ export function useNotifications() {
       } catch { /* invoices collection may not exist */ }
 
       // Fetch recently sent invoices (last 24h)
+      // NOTE: Don't query on createdAt/sentAt — these attributes may not exist
+      // in all Appwrite collections. Use $id ordering instead (time-ordered UUIDs).
       try {
-        const oneDayAgo = new Date(Date.now() - 86400000).toISOString();
         const invoices = await databases.listDocuments(
           dbId,
           appwriteConfig.collections.invoices,
           [
             Query.equal('userId', userId),
             Query.equal('status', 'sent'),
-            Query.greaterThan('createdAt', oneDayAgo),
             Query.limit(3),
           ]
         );
@@ -146,16 +146,14 @@ export function useNotifications() {
         }
       } catch { /* ignore */ }
 
-      // Fetch recently paid invoices (last 24h)
+      // Fetch recently paid invoices
       try {
-        const oneDayAgo = new Date(Date.now() - 86400000).toISOString();
         const invoices = await databases.listDocuments(
           dbId,
           appwriteConfig.collections.invoices,
           [
             Query.equal('userId', userId),
             Query.equal('status', 'paid'),
-            Query.greaterThan('createdAt', oneDayAgo),
             Query.limit(3),
           ]
         );
@@ -200,16 +198,14 @@ export function useNotifications() {
         }
       } catch { /* quotes collection may not exist */ }
 
-      // Fetch recent inbound messages (last 24h)
+      // Fetch recent inbound messages
       try {
-        const oneDayAgo = new Date(Date.now() - 86400000).toISOString();
         const messages = await databases.listDocuments(
           dbId,
           appwriteConfig.collections.messages,
           [
             Query.equal('userId', userId),
             Query.equal('direction', 'inbound'),
-            Query.greaterThan('sentAt', oneDayAgo),
             Query.limit(5),
           ]
         );
@@ -228,16 +224,14 @@ export function useNotifications() {
         }
       } catch { /* messages collection may not exist */ }
 
-      // Fetch recently completed jobs (last 24h)
+      // Fetch recently completed jobs
       try {
-        const oneDayAgo = new Date(Date.now() - 86400000).toISOString();
         const jobs = await databases.listDocuments(
           dbId,
           appwriteConfig.collections.jobs,
           [
             Query.equal('userId', userId),
             Query.equal('status', 'completed'),
-            Query.greaterThan('createdAt', oneDayAgo),
             Query.limit(3),
           ]
         );

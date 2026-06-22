@@ -1,2 +1,15 @@
-[browser] Failed to create user document in database: AppwriteException: Invalid document structure: Unknown attribute: "createdAt"
-    at Generator.next (<anonymous>) (lib/auth.ts:100:15)
+
+
+
+
+Failed to load resource: the server responded with a status of 400 ()
+details
+url: https://tor.cloud.appwrite.io/v1/databases/6a2cbe5c002898d3f961/collections/invoices/documents?queries%5B0%5D=%7B%22method%22%3A%22equal%22%2C%22attribute%22%3A%22userId%22%2C%22values%22%3A%5B%226a2cdf1091f33c82aae1%22%5D%7D&queries%5B1%5D=%7B%22method%22%3A%22equal%22%2C%22attribute%22%3A%22status%22%2C%22values%22%3A%5B%22sent%22%5D%7D&queries%5B2%5D=%7B%22method%22%3A%22greaterThan%22%2C%22attribute%22%3A%22createdAt%22%2C%22values%22%3A%5B%222026-06-21T03%3A43%3A04.769Z%22%5D%7D&queries%5B3%5D=%7B%22method%22%3A%22limit%22%2C%22values%22%3A%5B3%5D%7D
+
+
+
+"message": "No Appwrite project was specified. Please specify your project ID when initializing your Appwrite SDK.",
+  "code": 401,
+  "type": "general_access_forbidden",
+  "version": "1.9.5"
+}

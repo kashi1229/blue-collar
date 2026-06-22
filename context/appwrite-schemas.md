@@ -43,6 +43,45 @@
 
 ---
 
+## Required Attributes — Setup Checklist
+
+> **IMPORTANT:** The attributes below MUST be created in the Appwrite Console
+> before the application will work. The code does NOT query on `createdAt` or
+> `sentAt` (they may not exist), but documents are created with these fields.
+> If they don't exist in the schema, Appwrite silently ignores them on write
+> but throws 400 errors on query.
+
+### Attributes to Create in Appwrite Console
+
+| Collection | Attribute | Type | Size | Required | Default |
+|---|---|---|---|---|---|
+| `users` | `avatarUrl` | String | 2048 | No | `""` |
+| `users` | `createdAt` | String | 30 | No | `""` |
+| `jobs` | `createdAt` | String | 30 | No | `""` |
+| `jobs` | `completedAt` | String | 30 | No | `""` |
+| `quotes` | `createdAt` | String | 30 | No | `""` |
+| `invoices` | `createdAt` | String | 30 | No | `""` |
+| `invoices` | `paidAt` | String | 30 | No | `""` |
+| `parts` | `createdAt` | String | 30 | No | `""` |
+| `code_lookups` | `createdAt` | String | 30 | No | `""` |
+| `messages` | `sentAt` | String | 30 | No | `""` |
+
+### How to Add
+
+1. Go to **Appwrite Console** → **Database** → select your database
+2. Click a **collection** → **Attributes** tab
+3. Click **Create Attribute** → **String**
+4. Enter the attribute key, set size, uncheck Required, leave default empty
+5. Repeat for each missing attribute
+
+### Code Behavior Without These Attributes
+
+- **Writes:** Appwrite silently ignores unknown attributes — documents save fine
+- **Queries:** Appwrite returns `400 No Appwrite project was specified` (misleading)
+- **Reads:** Missing attributes return `undefined` — code uses fallbacks
+
+---
+
 ## Collection: users
 
 ### Purpose
