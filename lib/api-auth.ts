@@ -60,7 +60,8 @@ export async function verifyAuth(request: NextRequest) {
       },
       error: null,
     };
-  } catch {
+  } catch (err) {
+    console.error('[verifyAuth] account.get() failed:', err);
     return {
       user: null,
       error: NextResponse.json(

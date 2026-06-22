@@ -22,8 +22,16 @@ function getSessionToken(): string | null {
 }
 
 /**
+ * Check if there's an active session in localStorage.
+ */
+export function hasActiveSession(): boolean {
+  return getSessionToken() !== null;
+}
+
+/**
  * Authenticated fetch wrapper.
  * Automatically adds the Appwrite session token as a custom header.
+ * Throws a descriptive error if no session is found.
  */
 export async function authFetch(
   url: string,
@@ -31,14 +39,24 @@ export async function authFetch(
 ): Promise<Response> {
   const sessionToken = getSessionToken();
 
-  const headers = new Headers(options.headers);
-
-  if (sessionToken) {
-    headers.set('X-Appwrite-Session', sessionToken);
+  if (!sessionToken) {
+    throw new Error('No active session. Please sign in again.');
   }
 
-  return fetch(url, {
+  const headers = new Headers(options.headers);
+  headers.set('X-Appwrite-Session', sessionToken);
+
+  const response = await fetch(url, {
     ...options,
     headers,
   });
+
+  // If we get a 401, the session is likely expired
+  if (response.status === 401) {
+    const body = await response.clone().json().catch(() => ({}));
+    const errorMsg = (body as Record<string, string>).error || 'Session expired';
+    throw new Error(`${errorMsg}. Please sign in again.`);
+  }
+
+  return response;
 }

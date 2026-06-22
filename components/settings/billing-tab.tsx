@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   CreditCard, Check, ArrowUpRight, ArrowDownRight,
   AlertCircle,
@@ -16,6 +17,7 @@ import { authFetch } from '@/lib/auth-fetch';
 import toast from 'react-hot-toast';
 
 export function BillingTab() {
+  const router = useRouter();
   const { user, refreshUser } = useAuth();
   const { planId, plan, isSubscriptionActive } = usePlan();
   const [isLoading, setIsLoading] = useState(false);
@@ -25,6 +27,16 @@ export function BillingTab() {
 
   const upgradeTarget = getUpgradeTarget(planId);
   const downgradeTargetPlan = getDowngradeTarget(planId);
+
+  const handleAuthError = (error: unknown) => {
+    const message = error instanceof Error ? error.message : '';
+    if (message.includes('session') || message.includes('Session') || message.includes('sign in')) {
+      toast.error('Your session has expired. Please sign in again.');
+      router.push('/sign-in');
+      return true;
+    }
+    return false;
+  };
 
   const handleUpgrade = async (targetPlanId: string) => {
     setIsLoading(true);
@@ -42,6 +54,7 @@ export function BillingTab() {
         window.location.href = result.data.url;
       }
     } catch (error) {
+      if (handleAuthError(error)) return;
       const message = error instanceof Error ? error.message : 'Failed to start upgrade';
       toast.error(message);
     } finally {
@@ -65,6 +78,7 @@ export function BillingTab() {
       toast.success(`Downgraded to ${getPlanById(targetPlanId as PlanId).name} plan`);
       setShowDowngradeModal(false);
     } catch (error) {
+      if (handleAuthError(error)) return;
       const message = error instanceof Error ? error.message : 'Failed to downgrade';
       toast.error(message);
     } finally {
@@ -88,6 +102,7 @@ export function BillingTab() {
       toast.success('Subscription cancelled. You will retain access until the end of your billing period.');
       setShowCancelModal(false);
     } catch (error) {
+      if (handleAuthError(error)) return;
       const message = error instanceof Error ? error.message : 'Failed to cancel subscription';
       toast.error(message);
     } finally {
@@ -111,6 +126,7 @@ export function BillingTab() {
         window.location.href = result.data.url;
       }
     } catch (error) {
+      if (handleAuthError(error)) return;
       const message = error instanceof Error ? error.message : 'Failed to open billing portal';
       toast.error(message);
     } finally {
