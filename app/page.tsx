@@ -339,13 +339,26 @@ function HowItWorks() {
 
 const plans = [
   {
+    name: 'Free',
+    price: 0,
+    description: 'Try Blue-Collar AI with limited features',
+    features: [
+      'Voice Estimator (5 jobs/mo)',
+      'Invoice & Payments (3/mo)',
+      'Job History (5 jobs/mo)',
+    ],
+    cta: 'Get Started Free',
+    highlighted: false,
+  },
+  {
     name: 'Starter',
     price: 49,
     description: 'For solo electricians getting started',
     features: [
-      'Voice Estimator',
-      'Invoice & Payments',
-      'Job History (50 jobs/mo)',
+      'Everything in Free',
+      '50 jobs, 50 quotes, 30 invoices/mo',
+      'Code Lookup (10/mo)',
+      'Parts Assistant (10/mo)',
       'Email support',
     ],
     cta: 'Start Free Trial',
@@ -357,9 +370,9 @@ const plans = [
     description: 'For growing electrical businesses',
     features: [
       'Everything in Starter',
-      'Code Lookup (unlimited)',
-      'Parts Assistant',
-      'Job History (unlimited)',
+      'Unlimited jobs, quotes, invoices',
+      'Unlimited Code Lookup & Parts',
+      'Client Texting AI (50/mo)',
       'Priority support',
       'Custom branding',
     ],
@@ -372,7 +385,7 @@ const plans = [
     description: 'For teams and contractors',
     features: [
       'Everything in Pro',
-      'Client Texting AI',
+      'Unlimited Client Texting AI',
       'Team accounts (5 users)',
       'Advanced analytics',
       'API access',
@@ -399,7 +412,7 @@ function Pricing() {
           </div>
         </ScrollAnimate>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
           {plans.map((plan, i) => (
             <ScrollAnimate key={i} delay={i * 0.1}>
               <Card
@@ -420,9 +433,9 @@ function Pricing() {
                   <p className="text-sm text-neutral-500 mt-1">{plan.description}</p>
                   <div className="mt-4 flex items-baseline gap-1">
                     <span className="text-4xl font-bold text-neutral-900 dark:text-white">
-                      ${plan.price}
+                      {plan.price === 0 ? 'Free' : `$${plan.price}`}
                     </span>
-                    <span className="text-neutral-500">/mo</span>
+                    {plan.price > 0 && <span className="text-neutral-500">/mo</span>}
                   </div>
                 </div>
 

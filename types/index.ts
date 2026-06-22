@@ -6,7 +6,11 @@ export interface User {
   trade: 'electrician' | 'plumber' | 'hvac' | 'general';
   serviceArea: string;
   phone: string;
-  plan: 'starter' | 'pro' | 'business';
+  plan: 'free' | 'starter' | 'pro' | 'business';
+  stripeCustomerId?: string;
+  stripeSubscriptionId?: string;
+  subscriptionStatus?: 'active' | 'canceled' | 'past_due' | 'trialing' | '';
+  currentPeriodEnd?: string;
   avatarUrl?: string;
   createdAt?: string;
 }

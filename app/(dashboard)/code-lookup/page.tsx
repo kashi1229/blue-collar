@@ -14,6 +14,7 @@ import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { useVoice } from '@/hooks/use-voice';
 import { useAI } from '@/hooks/use-ai';
 import { useAuth } from '@/hooks/use-auth';
+import { PlanGate } from '@/components/ui/plan-gate';
 import { createCodeLookup, getCodeLookups, deleteCodeLookup } from '@/lib/database';
 import { formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
@@ -256,6 +257,7 @@ export default function CodeLookupPage() {
   }
 
   return (
+    <PlanGate requiredPlan="starter" feature="Code Lookup">
     <div className="space-y-6 max-w-4xl mx-auto">
       <ScrollAnimate>
         <div>
@@ -501,5 +503,6 @@ export default function CodeLookupPage() {
         </Card>
       )}
     </div>
+    </PlanGate>
   );
 }

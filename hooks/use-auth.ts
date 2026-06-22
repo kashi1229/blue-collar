@@ -88,7 +88,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         trade: resolveField(dbData?.trade, prefs.trade, 'electrician') as User['trade'],
         serviceArea: resolveField(dbData?.serviceArea, prefs.serviceArea, ''),
         phone: resolveField(dbData?.phone, prefs.phone, ''),
-        plan: resolveField(dbData?.plan, prefs.plan, 'starter') as User['plan'],
+        plan: resolveField(dbData?.plan, prefs.plan, 'free') as User['plan'],
+        stripeCustomerId: resolveField(dbData?.stripeCustomerId, prefs.stripeCustomerId, ''),
+        stripeSubscriptionId: resolveField(dbData?.stripeSubscriptionId, prefs.stripeSubscriptionId, ''),
+        subscriptionStatus: resolveField(dbData?.subscriptionStatus, prefs.subscriptionStatus, '') as User['subscriptionStatus'],
+        currentPeriodEnd: resolveField(dbData?.currentPeriodEnd, prefs.currentPeriodEnd, ''),
         avatarUrl: resolveField(dbData?.avatarUrl, prefs.avatarUrl, ''),
         createdAt: session.$createdAt,
       });

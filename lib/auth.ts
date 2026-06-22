@@ -42,7 +42,11 @@ export async function getCurrentUser(): Promise<User | null> {
       trade: resolveField(dbData?.trade as string | undefined, prefs.trade, 'electrician') as User['trade'],
       serviceArea: resolveField(dbData?.serviceArea as string | undefined, prefs.serviceArea, ''),
       phone: resolveField(dbData?.phone as string | undefined, prefs.phone, ''),
-      plan: resolveField(dbData?.plan as string | undefined, prefs.plan, 'starter') as User['plan'],
+      plan: resolveField(dbData?.plan as string | undefined, prefs.plan, 'free') as User['plan'],
+      stripeCustomerId: resolveField(dbData?.stripeCustomerId as string | undefined, prefs.stripeCustomerId, ''),
+      stripeSubscriptionId: resolveField(dbData?.stripeSubscriptionId as string | undefined, prefs.stripeSubscriptionId, ''),
+      subscriptionStatus: resolveField(dbData?.subscriptionStatus as string | undefined, prefs.subscriptionStatus, '') as User['subscriptionStatus'],
+      currentPeriodEnd: resolveField(dbData?.currentPeriodEnd as string | undefined, prefs.currentPeriodEnd, ''),
       avatarUrl: resolveField(dbData?.avatarUrl as string | undefined, prefs.avatarUrl, ''),
       createdAt: session.$createdAt,
     };
@@ -73,6 +77,7 @@ export async function requireAuth(): Promise<User> {
 const DB_USER_ATTRIBUTES = [
   'email', 'name', 'businessName', 'trade', 'serviceArea',
   'phone', 'plan', 'avatarUrl', 'createdAt',
+  'stripeCustomerId', 'stripeSubscriptionId', 'subscriptionStatus', 'currentPeriodEnd',
 ] as const;
 
 function pickDbAttrs(source: Record<string, unknown>): Record<string, string> {
@@ -99,7 +104,7 @@ function pickDbAttrs(source: Record<string, unknown>): Record<string, string> {
  * @throws Error if Auth prefs update fails OR DB sync fails (after create fallback)
  */
 export async function updateUserPrefs(
-  prefs: Partial<Pick<User, 'businessName' | 'trade' | 'serviceArea' | 'phone' | 'plan' | 'avatarUrl'>>
+  prefs: Partial<Pick<User, 'businessName' | 'trade' | 'serviceArea' | 'phone' | 'plan' | 'avatarUrl' | 'stripeCustomerId' | 'stripeSubscriptionId' | 'subscriptionStatus' | 'currentPeriodEnd'>>
 ): Promise<void> {
   const account = getAppwriteAccount();
   const current = await account.get();

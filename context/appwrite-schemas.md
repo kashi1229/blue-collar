@@ -59,9 +59,13 @@
 | `users` | `trade` | String | 50 | No | `"electrician"` |
 | `users` | `serviceArea` | String | 256 | No | `""` |
 | `users` | `phone` | String | 50 | No | `""` |
-| `users` | `plan` | String | 50 | No | `"starter"` |
+| `users` | `plan` | String | 50 | No | `"free"` |
 | `users` | `avatarUrl` | String | 2048 | No | `""` |
 | `users` | `createdAt` | String | 30 | No | `""` |
+| `users` | `stripeCustomerId` | String | 256 | No | `""` |
+| `users` | `stripeSubscriptionId` | String | 256 | No | `""` |
+| `users` | `subscriptionStatus` | String | 50 | No | `""` |
+| `users` | `currentPeriodEnd` | String | 30 | No | `""` |
 | `jobs` | `createdAt` | String | 30 | No | `""` |
 | `jobs` | `completedAt` | String | 30 | No | `""` |
 | `quotes` | `createdAt` | String | 30 | No | `""` |
@@ -104,9 +108,13 @@ Stores user profile and business information. This is the root collection — ev
 | 5 | `trade` | string | no | `"electrician"` | Primary trade. One of: `electrician`, `plumber`, `hvac`, `general`. |
 | 6 | `serviceArea` | string | no | `""` | City and State where the user operates (e.g., "Austin, TX"). |
 | 7 | `phone` | string | no | `""` | Business phone number. |
-| 8 | `plan` | string | no | `"starter"` | Subscription plan. One of: `starter`, `pro`, `business`. |
+| 8 | `plan` | string | no | `"free"` | Subscription plan. One of: `free`, `starter`, `pro`, `business`. |
 | 9 | `avatarUrl` | string | no | `""` | Cloudinary avatar image URL. |
 | 10 | `createdAt` | string | yes | `now()` | ISO 8601 timestamp of when the user was created. |
+| 11 | `stripeCustomerId` | string | no | `""` | Stripe customer ID for subscription billing. |
+| 12 | `stripeSubscriptionId` | string | no | `""` | Stripe subscription ID for active plan. |
+| 13 | `subscriptionStatus` | string | no | `""` | Subscription status: `active`, `canceled`, `past_due`, `trialing`, or empty. |
+| 14 | `currentPeriodEnd` | string | no | `""` | ISO 8601 timestamp of current billing period end. |
 
 ### Indexes
 

@@ -8,7 +8,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import { Avatar } from '@/components/ui/avatar';
 import { Spinner } from '@/components/ui/spinner';
 import { ScrollAnimate } from '@/components/ui/scroll-animate';
@@ -16,6 +15,7 @@ import { Modal } from '@/components/ui/modal';
 import { useAuth } from '@/hooks/use-auth';
 import { updateUserName, updateUserPrefs } from '@/lib/auth';
 import { uploadImage } from '@/lib/cloudinary';
+import { BillingTab } from '@/components/settings/billing-tab';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 
@@ -250,39 +250,7 @@ export default function SettingsPage() {
             </div>
           )}
 
-          {activeTab === 'billing' && (
-            <div className="space-y-6">
-              <h2 className="text-lg font-semibold text-neutral-900 dark:text-white">Billing</h2>
-              <Card variant="outlined" className="border-brand-500 bg-brand-500/5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-semibold text-neutral-900 dark:text-white">Pro Plan</h3>
-                      <Badge className="bg-brand-500 text-white">Current</Badge>
-                    </div>
-                    <p className="text-sm text-neutral-500 mt-1">$99/month - Everything + Code Lookup, Parts AI</p>
-                  </div>
-                  <span className="text-2xl font-bold text-brand-500">$99<span className="text-sm font-normal text-neutral-500">/mo</span></span>
-                </div>
-              </Card>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {[
-                  { name: 'Starter', price: 49, features: 'Estimates, Invoices, Payments' },
-                  { name: 'Pro', price: 99, features: 'Everything + Code Lookup, Parts AI' },
-                  { name: 'Business', price: 199, features: 'Everything + Client SMS AI, Teams' },
-                ].map(plan => (
-                  <Card key={plan.name} variant="outlined" className={plan.name === 'Pro' ? 'border-brand-500' : ''}>
-                    <h4 className="font-medium text-neutral-900 dark:text-white">{plan.name}</h4>
-                    <p className="text-xl font-bold text-neutral-900 dark:text-white mt-1">${plan.price}/mo</p>
-                    <p className="text-xs text-neutral-500 mt-2">{plan.features}</p>
-                    <Button variant={plan.name === 'Pro' ? 'primary' : 'secondary'} size="sm" className="w-full mt-3">
-                      {plan.name === 'Pro' ? 'Current Plan' : 'Downgrade'}
-                    </Button>
-                  </Card>
-                ))}
-              </div>
-            </div>
-          )}
+          {activeTab === 'billing' && <BillingTab />}
 
           {activeTab === 'notifications' && (
             <div className="space-y-6">

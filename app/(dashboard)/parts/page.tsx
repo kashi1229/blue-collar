@@ -14,6 +14,7 @@ import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { useVoice } from '@/hooks/use-voice';
 import { useAI } from '@/hooks/use-ai';
 import { useAuth } from '@/hooks/use-auth';
+import { PlanGate } from '@/components/ui/plan-gate';
 import {
   createPartLookup, getPartLookups, deletePartLookup, getJobs,
 } from '@/lib/database';
@@ -250,6 +251,7 @@ export default function PartsPage() {
   }
 
   return (
+    <PlanGate requiredPlan="starter" feature="Parts Assistant">
     <div className="space-y-6 max-w-4xl mx-auto">
       {/* ── Header ── */}
       <ScrollAnimate>
@@ -579,5 +581,6 @@ export default function PartsPage() {
         </div>
       </Modal>
     </div>
+    </PlanGate>
   );
 }

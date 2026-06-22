@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/modal';
 import { useVoice } from '@/hooks/use-voice';
 import { useAI } from '@/hooks/use-ai';
 import { useAuth } from '@/hooks/use-auth';
+import { PlanGate } from '@/components/ui/plan-gate';
 import { useRealtime } from '@/hooks/use-realtime';
 import { getMessages, deleteMessage } from '@/lib/database';
 import { authFetch } from '@/lib/auth-fetch';
@@ -365,6 +366,7 @@ export default function MessagesPage() {
   }
 
   return (
+    <PlanGate requiredPlan="pro" feature="Client Texting AI">
     <div className="flex h-[calc(100vh-8rem)] lg:h-[calc(100vh-4rem)] gap-0 -m-4 lg:-m-6">
       {/* ─── Contact List Sidebar ──────────────────── */}
       <div className={cn(
@@ -483,5 +485,6 @@ export default function MessagesPage() {
         </div>
       </Modal>
     </div>
+    </PlanGate>
   );
 }

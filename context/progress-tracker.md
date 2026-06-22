@@ -4,30 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- Phase 7: OpenCode Zen Free Models Integration ✅
-- Phase 8: Polish, Cleanup & Real-Time ✅
-- Phase 9: Local Whisper Integration ✅
-- Phase 10: Auth Fix — Session Header ✅
-- Phase 11: Quote Generation Robustness ✅
-- Phase 12: Accurate Quotes + Review Step ✅
-- Phase 13: Speech Recognition Network Error Fix ✅
-- Phase 14: Voice Transcription 100% Robust ✅
-- Phase 15: Code Lookup — Real AI + Edge Cases ✅
-- Phase 16: Production-Grade Whisper (WebGPU + Preload) ✅
-- Phase 17: Code Lookup Voice Transcription Fix ✅
-- Phase 18: Invoice Feature — Production Grade ✅
-- Phase 19: Create Invoice Page — Full Rewrite ✅
-- Phase 20: Invoice Email Delivery (Gmail SMTP) ✅
-- Phase 21: Parts Assistant — Full Production Rewrite ✅
-- Phase 22: Client Texting AI — Full Production Rewrite ✅
-- Phase 23: Job History — Full Production Rewrite ✅
-- Phase 24: Profile Avatar Upload — Cloudinary Integration ✅
-- Phase 25: Settings Business Data — DB-First User Resolution ✅
-- Phase 26: Settings Business Data Save — Production-Grade DB Sync ✅
+- Phase 27: Production-Grade Billing & Subscription System ✅
 
 ## Current Goal
 
-- All 13 units implemented, Appwrite auth + data wired, OpenCode Zen free AI, Stripe, Cloudinary, build passes, lint clean, real-time subscriptions active
+- Fully functional billing with 4 plans (Free, Starter, Pro, Business), Stripe Subscriptions, plan-gated features, onboarding plan selection, and production-grade billing management
 
 ## Completed
 
@@ -644,3 +625,32 @@ Update this file after every meaningful implementation change.
     - `useEffect` during save → `isSaving` flag prevents overwrite
     - Empty string from DB → treated as intentional value (user cleared field)
   - **Verification:** Build clean (26 pages), lint 0 errors, TypeScript passes.
+
+- **Phase 27: Production-Grade Billing & Subscription System Complete:**
+  - **Problem:** Billing section was completely non-functional — always showed "Pro Plan" regardless of user's actual plan, buttons were non-functional, no plan selection during onboarding, no free tier, no Stripe subscription integration, no payment method management, no plan-gated features.
+  - **Fix 1 — Shared Plan Constants:** Created `lib/plans.ts` — single source of truth for 4 plans (Free/Starter/Pro/Business) with prices, features, limits, and Stripe Price IDs. Includes helpers: `getPlanById`, `getPlanLimits`, `isWithinLimit`, `getRemainingUsage`, `getUpgradeTarget`, `getDowngradeTarget`.
+  - **Fix 2 — Types:** Updated `types/index.ts` — added `'free'` to `User.plan` union, added `stripeCustomerId`, `stripeSubscriptionId`, `subscriptionStatus`, `currentPeriodEnd` fields to User type.
+  - **Fix 3 — usePlan Hook:** Created `hooks/use-plan.ts` — reads user's actual plan, provides `isFree`/`isStarter`/`isPro`/`isBusiness` checks, `hasFeature()`, `canUseFeature()`, `getRemaining()` for limit enforcement.
+  - **Fix 4 — Onboarding Plan Selection:** Updated `app/(auth)/sign-up/onboarding/page.tsx` — added Step 3 "Choose your plan" with 4 plan cards (Free/Starter/Pro/Business). Selected plan saves to user prefs + DB via `updateUserPrefs({ plan })`. Step counter updated from 3→4 steps.
+  - **Fix 5 — Settings Billing Tab:** Created `components/settings/billing-tab.tsx` — reads actual `user.plan` from DB, shows correct current plan with status badge, functional Upgrade/Downgrade/Cancel buttons, Stripe Customer Portal link for payment method management, plan comparison grid with 4 plans, confirmation modals for downgrade and cancel.
+  - **Fix 6 — Settings Page:** Updated `app/(dashboard)/settings/page.tsx` — replaced hardcoded billing tab with `<BillingTab />` component.
+  - **Fix 7 — Stripe Subscription API:** Created `app/api/stripe/subscription/route.ts` — handles: `upgrade`/`subscribe` (creates Stripe Checkout Session for subscription), `downgrade` (changes price at period end), `cancel` (sets cancel_at_period_end), `portal` (Stripe Customer Portal for payment methods), `reactivate` (undo cancel).
+  - **Fix 8 — Stripe Webhook:** Rewrote `app/api/stripe/webhook/route.ts` — handles: `checkout.session.completed` (subscription + invoice), `checkout.session.expired`, `payment_intent.payment_failed`, `customer.subscription.created` (sets plan + status), `customer.subscription.updated` (status changes, plan changes), `customer.subscription.deleted` (reverts to free plan).
+  - **Fix 9 — Plan Gating:** Created `components/ui/plan-gate.tsx` — `PlanGate` wrapper shows upgrade prompt when user's plan is lower than required. `FeatureLimitBanner` shows usage warnings. Added to: code-lookup (requires Starter), parts (requires Starter), messages (requires Pro).
+  - **Fix 10 — Landing Page:** Updated `app/page.tsx` — pricing section now shows 4 plans (Free/Starter/Pro/Business) with correct pricing and features. Grid updated from 3 to 4 columns.
+  - **Fix 11 — Auth Defaults:** Updated `hooks/use-auth.ts` and `lib/auth.ts` — default plan changed from `'starter'` to `'free'`. Added `stripeCustomerId`, `stripeSubscriptionId`, `subscriptionStatus`, `currentPeriodEnd` to user resolution. Updated `DB_USER_ATTRIBUTES` to include new fields.
+  - **Fix 12 — Environment Variables:** Updated `.env.example` and `.env.local` — added `NEXT_PUBLIC_STRIPE_PRICE_STARTER`, `NEXT_PUBLIC_STRIPE_PRICE_PRO`, `NEXT_PUBLIC_STRIPE_PRICE_BUSINESS`.
+  - **Fix 13 — Appwrite Schemas:** Updated `context/appwrite-schemas.md` — added `stripeCustomerId`, `stripeSubscriptionId`, `subscriptionStatus`, `currentPeriodEnd` attributes to users collection.
+  - **Edge cases handled:**
+    - New users default to free plan (no payment required)
+    - Plan selection during onboarding saves to both Auth prefs and DB
+    - Settings billing tab reads actual plan from DB (not hardcoded)
+    - Downgrade takes effect at period end (no immediate feature loss)
+    - Cancel sets cancel_at_period_end (user retains access until period end)
+    - Subscription deleted event reverts user to free plan
+    - Stripe Customer Portal for payment method management
+    - Plan gating shows upgrade prompt with correct plan name and price
+    - Free tier users see upgrade prompts on Code Lookup, Parts, Messages
+    - Subscription status badges (Active, Past Due, Canceled) in settings
+    - Double-submit protection on all billing actions
+  - **Verification:** Build clean (28 pages), lint 0 errors, TypeScript passes.
