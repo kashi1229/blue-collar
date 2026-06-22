@@ -43,7 +43,6 @@ export async function uploadImage(file: File): Promise<{ url: string; publicId: 
   formData.append('file', file);
   formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
   formData.append('folder', 'blue-collar-ai/avatars');
-  formData.append('transformation', 'w_400,h_400,c_fill,g_face');
 
   let response: Response;
   try {
@@ -78,8 +77,13 @@ export async function uploadImage(file: File): Promise<{ url: string; publicId: 
   }
 
   const data = await response.json();
+
+  const transformations = 'w_400,h_400,c_fill,g_face';
+  const publicIdWithFolder = data.public_id;
+  const url = `https://res.cloudinary.com/${CLOUDINARY_CLOUD_NAME}/image/upload/${transformations}/${publicIdWithFolder}`;
+
   return {
-    url: data.secure_url,
+    url,
     publicId: data.public_id,
   };
 }
