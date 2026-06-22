@@ -55,6 +55,11 @@
 
 | Collection | Attribute | Type | Size | Required | Default |
 |---|---|---|---|---|---|
+| `users` | `businessName` | String | 256 | No | `""` |
+| `users` | `trade` | String | 50 | No | `"electrician"` |
+| `users` | `serviceArea` | String | 256 | No | `""` |
+| `users` | `phone` | String | 50 | No | `""` |
+| `users` | `plan` | String | 50 | No | `"starter"` |
 | `users` | `avatarUrl` | String | 2048 | No | `""` |
 | `users` | `createdAt` | String | 30 | No | `""` |
 | `jobs` | `createdAt` | String | 30 | No | `""` |

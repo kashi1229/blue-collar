@@ -21,6 +21,19 @@ import type { User } from '@/types';
 
 // ─── Types ───────────────────────────────────────────────
 
+/**
+ * Resolves a field value from DB (authoritative) → Auth prefs → default.
+ * DB value wins when present (non-null, non-undefined). Empty string from DB
+ * is treated as "set" (intentional clearing by user).
+ */
+function resolveField<T>(dbVal: T | undefined | null, authVal: T | undefined | null, defaultVal: T): T {
+  if (dbVal !== undefined && dbVal !== null) return dbVal;
+  if (authVal !== undefined && authVal !== null) return authVal;
+  return defaultVal;
+}
+
+// ─── Types ───────────────────────────────────────────────
+
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
@@ -71,12 +84,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         $id: session.$id,
         email: session.email,
         name: session.name,
-        businessName: dbData?.businessName || prefs.businessName || '',
-        trade: (dbData?.trade || (prefs.trade as User['trade'])) || 'electrician',
-        serviceArea: dbData?.serviceArea || prefs.serviceArea || '',
-        phone: dbData?.phone || prefs.phone || '',
-        plan: (dbData?.plan || (prefs.plan as User['plan'])) || 'starter',
-        avatarUrl: dbData?.avatarUrl || prefs.avatarUrl || '',
+        businessName: resolveField(dbData?.businessName, prefs.businessName, ''),
+        trade: resolveField(dbData?.trade, prefs.trade, 'electrician') as User['trade'],
+        serviceArea: resolveField(dbData?.serviceArea, prefs.serviceArea, ''),
+        phone: resolveField(dbData?.phone, prefs.phone, ''),
+        plan: resolveField(dbData?.plan, prefs.plan, 'starter') as User['plan'],
+        avatarUrl: resolveField(dbData?.avatarUrl, prefs.avatarUrl, ''),
         createdAt: session.$createdAt,
       });
     } catch (err: unknown) {

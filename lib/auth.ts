@@ -6,6 +6,18 @@ import {
 import { getUser as getUserFromDB } from '@/lib/database';
 import type { User } from '@/types';
 
+// ─── Helpers ─────────────────────────────────────────────
+
+/**
+ * Resolves a field value from DB (authoritative) → Auth prefs → default.
+ * DB value wins when present (non-null, non-undefined).
+ */
+function resolveField<T>(dbVal: T | undefined | null, authVal: T | undefined | null, defaultVal: T): T {
+  if (dbVal !== undefined && dbVal !== null) return dbVal;
+  if (authVal !== undefined && authVal !== null) return authVal;
+  return defaultVal;
+}
+
 // ─── Read Current User ───────────────────────────────────
 
 export async function getCurrentUser(): Promise<User | null> {
@@ -26,12 +38,12 @@ export async function getCurrentUser(): Promise<User | null> {
       $id: session.$id,
       email: session.email,
       name: session.name,
-      businessName: (dbData?.businessName as string) || prefs.businessName || '',
-      trade: ((dbData?.trade as User['trade']) || (prefs.trade as User['trade'])) || 'electrician',
-      serviceArea: (dbData?.serviceArea as string) || prefs.serviceArea || '',
-      phone: (dbData?.phone as string) || prefs.phone || '',
-      plan: ((dbData?.plan as User['plan']) || (prefs.plan as User['plan'])) || 'starter',
-      avatarUrl: (dbData?.avatarUrl as string) || prefs.avatarUrl || '',
+      businessName: resolveField(dbData?.businessName as string | undefined, prefs.businessName, ''),
+      trade: resolveField(dbData?.trade as string | undefined, prefs.trade, 'electrician') as User['trade'],
+      serviceArea: resolveField(dbData?.serviceArea as string | undefined, prefs.serviceArea, ''),
+      phone: resolveField(dbData?.phone as string | undefined, prefs.phone, ''),
+      plan: resolveField(dbData?.plan as string | undefined, prefs.plan, 'starter') as User['plan'],
+      avatarUrl: resolveField(dbData?.avatarUrl as string | undefined, prefs.avatarUrl, ''),
       createdAt: session.$createdAt,
     };
   } catch {
@@ -83,6 +95,8 @@ function pickDbAttrs(source: Record<string, unknown>): Record<string, string> {
  * IMPORTANT: All attributes in DB_USER_ATTRIBUTES MUST exist in the Appwrite
  * users collection schema. Add missing attributes in Appwrite Console →
  * Database → users collection → Attributes → String, max 2048 chars.
+ *
+ * @throws Error if Auth prefs update fails OR DB sync fails (after create fallback)
  */
 export async function updateUserPrefs(
   prefs: Partial<Pick<User, 'businessName' | 'trade' | 'serviceArea' | 'phone' | 'plan' | 'avatarUrl'>>
@@ -92,6 +106,7 @@ export async function updateUserPrefs(
   const currentPrefs = (current.prefs || {}) as Record<string, string>;
 
   // 1. Update Appwrite Auth prefs (what account.get() returns)
+  //    If this fails, throw immediately — nothing else should proceed
   await account.updatePrefs({
     ...currentPrefs,
     ...prefs,
@@ -101,9 +116,9 @@ export async function updateUserPrefs(
   //    Only send attributes that exist in the DB schema — Appwrite rejects unknown keys
   const mergedPrefs = { ...currentPrefs, ...prefs };
   const dbData = pickDbAttrs(mergedPrefs);
+  const databases = getAppwriteDatabases();
 
   try {
-    const databases = getAppwriteDatabases();
     await databases.updateDocument(
       appwriteConfig.databaseId,
       appwriteConfig.collections.users,
@@ -111,13 +126,10 @@ export async function updateUserPrefs(
       dbData
     );
   } catch (updateErr) {
-    // Document may not exist yet — create it
-    const isNotFound = (updateErr as { code?: number })?.code === 404;
-    if (!isNotFound) {
-      console.warn('Failed to update user prefs in database:', updateErr);
-    }
-    try {
-      const databases = getAppwriteDatabases();
+    const updateCode = (updateErr as { code?: number })?.code;
+
+    // 404 — document doesn't exist yet, create it
+    if (updateCode === 404) {
       await databases.createDocument(
         appwriteConfig.databaseId,
         appwriteConfig.collections.users,
@@ -128,9 +140,11 @@ export async function updateUserPrefs(
           name: current.name,
         }
       );
-    } catch (createErr) {
-      console.error('Failed to create user document in database:', createErr);
+      return;
     }
+
+    // Any other error (permission, schema validation, etc.) — throw so caller knows
+    throw updateErr;
   }
 }
 
@@ -138,23 +152,43 @@ export async function updateUserPrefs(
 
 /**
  * Updates user name in BOTH Appwrite Auth AND the users database collection.
+ * DB sync is best-effort — if it fails, the name is still saved in Auth prefs.
  */
 export async function updateUserName(name: string): Promise<void> {
   const account = getAppwriteAccount();
   await account.updateName(name);
 
-  // Sync to database
+  // Sync to database (best-effort — name is already in Auth)
   try {
     const user = await account.get();
     const userPrefs = (user.prefs || {}) as Record<string, string>;
     const dbData = pickDbAttrs({ ...userPrefs, name });
     const databases = getAppwriteDatabases();
-    await databases.updateDocument(
-      appwriteConfig.databaseId,
-      appwriteConfig.collections.users,
-      user.$id,
-      dbData
-    );
+
+    try {
+      await databases.updateDocument(
+        appwriteConfig.databaseId,
+        appwriteConfig.collections.users,
+        user.$id,
+        dbData
+      );
+    } catch (updateErr) {
+      // 404 — document doesn't exist, create it
+      if ((updateErr as { code?: number })?.code === 404) {
+        await databases.createDocument(
+          appwriteConfig.databaseId,
+          appwriteConfig.collections.users,
+          user.$id,
+          {
+            ...dbData,
+            email: user.email,
+            name: user.name,
+          }
+        );
+      } else {
+        console.warn('Failed to sync user name to database collection:', updateErr);
+      }
+    }
   } catch (err) {
     console.warn('Failed to sync user name to database collection:', err);
   }

@@ -22,6 +22,8 @@ Update this file after every meaningful implementation change.
 - Phase 22: Client Texting AI — Full Production Rewrite ✅
 - Phase 23: Job History — Full Production Rewrite ✅
 - Phase 24: Profile Avatar Upload — Cloudinary Integration ✅
+- Phase 25: Settings Business Data — DB-First User Resolution ✅
+- Phase 26: Settings Business Data Save — Production-Grade DB Sync ✅
 
 ## Current Goal
 
@@ -601,4 +603,44 @@ Update this file after every meaningful implementation change.
     - Auth prefs empty but DB has data → DB data wins
     - Both sources empty → defaults used (electrician, starter, empty strings)
     - DB has stale data and Auth prefs have fresh data → DB still wins (onboarding data is authoritative)
+  - **Verification:** Build clean (26 pages), lint 0 errors, TypeScript passes.
+- **Phase 26: Settings Business Data Save Fix — Production-Grade DB Sync Complete:**
+  - **Problem:** Settings page Business section fields (businessName, trade, serviceArea, phone) could not be updated — changes appeared to save but reverted on next page load.
+  - **Root cause (3 cascading bugs):**
+    1. `updateUserPrefs()` in `lib/auth.ts` silently swallowed ALL DB write errors — Auth prefs updated successfully, but DB update failure was caught and logged as `console.warn` without throwing. User always saw "Settings saved!" even when DB was never updated.
+    2. `handleSave()` in `app/(dashboard)/settings/page.tsx` never called `refreshUser()` after save — the `user` state stayed stale, so the `useEffect([user])` didn't re-sync form values.
+    3. `refreshUser()` used `||` operator which treated DB empty string as falsy, causing DB empty values to fall through to Auth prefs (intentional but confusing).
+  - **Fix 1 — `lib/auth.ts` `updateUserPrefs()` rewritten:**
+    - Auth prefs update (`account.updatePrefs`) throws on failure (critical path)
+    - DB `updateDocument` throws on non-404 errors (permission, schema validation)
+    - DB `createDocument` fallback only runs on 404 (document doesn't exist)
+    - If `createDocument` also fails, error propagates to caller
+    - Removed silent error swallowing — callers now know when DB sync fails
+  - **Fix 2 — `lib/auth.ts` `updateUserName()` fixed:**
+    - Added `createDocument` fallback on 404 (same pattern as `updateUserPrefs`)
+    - Non-404 errors logged as warning (name is in Auth, DB sync is best-effort)
+  - **Fix 3 — `app/(dashboard)/settings/page.tsx`:**
+    - Added `isSaving` state — prevents double-submit and guards `useEffect` from overwriting form values during save
+    - `handleSave()` now calls `await refreshUser()` after `updateUserPrefs()` — syncs `user` state from DB immediately
+    - All 3 Save buttons show loading spinner and are disabled during save
+    - `useEffect([user])` only populates form when `!isSaving`
+  - **Fix 4 — `hooks/use-auth.ts` `resolveField()` helper:**
+    - Explicit DB → Auth → default resolution: `resolveField(dbVal, authVal, default)`
+    - DB value wins when present (non-null, non-undefined)
+    - Empty string from DB is treated as "set" (intentional clearing by user)
+    - Applied to all 6 user fields in `refreshUser()`
+  - **Fix 5 — `lib/auth.ts` `resolveField()` + `getCurrentUser()` updated:**
+    - Same `resolveField` helper for server-side user resolution
+    - `getCurrentUser()` uses identical merge logic as `refreshUser()`
+  - **Fix 6 — `context/appwrite-schemas.md`:**
+    - Added `businessName`, `trade`, `serviceArea`, `phone`, `plan` to "Attributes to Create in Appwrite Console" checklist
+  - **Edge cases handled:**
+    - DB document doesn't exist → `createDocument` creates it with all fields
+    - DB update fails (permission/schema) → error thrown, user sees "Failed to save" toast
+    - Auth prefs update fails → thrown immediately, DB sync skipped
+    - DB read fails in `refreshUser()` → falls back to Auth prefs
+    - User saves, navigates away, comes back → `refreshUser()` reads fresh DB data
+    - Double-click Save → `isSaving` guard prevents double-submit
+    - `useEffect` during save → `isSaving` flag prevents overwrite
+    - Empty string from DB → treated as intentional value (user cleared field)
   - **Verification:** Build clean (26 pages), lint 0 errors, TypeScript passes.

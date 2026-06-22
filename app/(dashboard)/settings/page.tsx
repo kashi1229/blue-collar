@@ -36,10 +36,11 @@ export default function SettingsPage() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (user) {
+    if (user && !isSaving) {
       setUserState(prev => ({
         ...prev,
         name: user.name || '',
@@ -51,9 +52,11 @@ export default function SettingsPage() {
       }));
       setAvatarPreview(user.avatarUrl || null);
     }
-  }, [user]);
+  }, [user, isSaving]);
 
   const handleSave = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
     try {
       if (userState.name && userState.name !== (user?.name || '')) {
         await updateUserName(userState.name);
@@ -64,10 +67,14 @@ export default function SettingsPage() {
         serviceArea: userState.serviceArea,
         phone: userState.phone,
       });
+      // Sync user state from DB so the UI reflects persisted data
+      await refreshUser();
       toast.success('Settings saved!');
     } catch (error) {
       console.error('Failed to save settings:', error);
       toast.error('Failed to save settings');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -219,7 +226,7 @@ export default function SettingsPage() {
                 <Input label="Email" value={userState.email} onChange={e => setUserState(p => ({ ...p, email: e.target.value }))} icon={<Mail className="h-4 w-4" />} disabled />
                 <Input label="Phone" value={userState.phone} onChange={e => setUserState(p => ({ ...p, phone: e.target.value }))} icon={<Phone className="h-4 w-4" />} />
               </div>
-              <Button onClick={handleSave}><Save className="h-4 w-4 mr-1" /> Save Changes</Button>
+              <Button onClick={handleSave} isLoading={isSaving} disabled={isSaving}><Save className="h-4 w-4 mr-1" /> Save Changes</Button>
             </div>
           )}
 
@@ -239,7 +246,7 @@ export default function SettingsPage() {
                 </div>
                 <Input label="Service Area" value={userState.serviceArea} onChange={e => setUserState(p => ({ ...p, serviceArea: e.target.value }))} icon={<MapPin className="h-4 w-4" />} />
               </div>
-              <Button onClick={handleSave}><Save className="h-4 w-4 mr-1" /> Save Changes</Button>
+              <Button onClick={handleSave} isLoading={isSaving} disabled={isSaving}><Save className="h-4 w-4 mr-1" /> Save Changes</Button>
             </div>
           )}
 
@@ -299,7 +306,7 @@ export default function SettingsPage() {
                   </div>
                 ))}
               </div>
-              <Button onClick={handleSave}><Save className="h-4 w-4 mr-1" /> Save Preferences</Button>
+              <Button onClick={handleSave} isLoading={isSaving} disabled={isSaving}><Save className="h-4 w-4 mr-1" /> Save Preferences</Button>
             </div>
           )}
 
