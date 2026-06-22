@@ -7,6 +7,7 @@ export interface User {
   serviceArea: string;
   phone: string;
   plan: 'starter' | 'pro' | 'business';
+  avatarUrl?: string;
   createdAt?: string;
 }
 

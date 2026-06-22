@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   User, Building2, CreditCard, Bell, Shield,
   Camera, Save, Trash2, Mail, Phone, MapPin,
@@ -10,10 +10,12 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Avatar } from '@/components/ui/avatar';
+import { Spinner } from '@/components/ui/spinner';
 import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { Modal } from '@/components/ui/modal';
 import { useAuth } from '@/hooks/use-auth';
 import { updateUserName, updateUserPrefs } from '@/lib/auth';
+import { uploadImage } from '@/lib/cloudinary';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 
@@ -28,10 +30,13 @@ const tabs = [
 ];
 
 export default function SettingsPage() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [activeTab, setActiveTab] = useState<Tab>('profile');
   const [userState, setUserState] = useState({ name: '', email: '', phone: '', businessName: '', trade: 'electrician', serviceArea: '' });
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (user) {
@@ -44,6 +49,7 @@ export default function SettingsPage() {
         serviceArea: user.serviceArea || '',
         phone: user.phone || '',
       }));
+      setAvatarPreview(user.avatarUrl || null);
     }
   }, [user]);
 
@@ -62,6 +68,70 @@ export default function SettingsPage() {
     } catch (error) {
       console.error('Failed to save settings:', error);
       toast.error('Failed to save settings');
+    }
+  };
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      toast.error('Invalid file type. Please upload a JPG, PNG, or WebP image.');
+      return;
+    }
+
+    // Validate file size (max 2MB)
+    const maxSize = 2 * 1024 * 1024;
+    if (file.size > maxSize) {
+      toast.error('File is too large. Maximum size is 2MB.');
+      return;
+    }
+
+    // Create local preview immediately
+    const localPreview = URL.createObjectURL(file);
+    setAvatarPreview(localPreview);
+    setAvatarUploading(true);
+
+    try {
+      const result = await uploadImage(file);
+      // Update user prefs with avatar URL
+      await updateUserPrefs({ avatarUrl: result.url });
+      // Update local state with the permanent URL
+      setAvatarPreview(result.url);
+      toast.success('Profile photo updated');
+      // Refresh user to sync across the entire app
+      await refreshUser();
+    } catch (error) {
+      console.error('Avatar upload failed:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Failed to upload image.';
+      toast.error(errorMessage);
+      // Revert to previous avatar on error
+      setAvatarPreview(user?.avatarUrl || null);
+    } finally {
+      setAvatarUploading(false);
+      // Reset file input so same file can be selected again
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+      // Revoke the local object URL to free memory
+      URL.revokeObjectURL(localPreview);
+    }
+  };
+
+  const handleAvatarRemove = async () => {
+    setAvatarUploading(true);
+    try {
+      await updateUserPrefs({ avatarUrl: '' });
+      setAvatarPreview(null);
+      toast.success('Profile photo removed');
+      await refreshUser();
+    } catch (error) {
+      console.error('Failed to remove avatar:', error);
+      toast.error('Failed to remove photo');
+    } finally {
+      setAvatarUploading(false);
     }
   };
 
@@ -96,11 +166,52 @@ export default function SettingsPage() {
           {activeTab === 'profile' && (
             <div className="space-y-6">
               <h2 className="text-lg font-semibold text-neutral-900 dark:text-white">Profile</h2>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleAvatarChange}
+                className="hidden"
+                aria-label="Upload profile photo"
+              />
               <div className="flex items-center gap-4">
-                <Avatar name={userState.name} size="lg" />
-                <div>
-                  <Button variant="secondary" size="sm"><Camera className="h-4 w-4 mr-1" /> Change Photo</Button>
-                  <p className="text-xs text-neutral-400 mt-1">JPG, PNG. Max 2MB.</p>
+                <div className="relative">
+                  <Avatar
+                    src={avatarPreview}
+                    name={userState.name}
+                    size="lg"
+                    className={cn(avatarUploading && 'opacity-50')}
+                  />
+                  {avatarUploading && (
+                    <div className="absolute inset-0 flex items-center justify-center rounded-full bg-neutral-900/30">
+                      <Spinner size="sm" className="border-white border-t-transparent" />
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-col gap-2">
+                  <div className="flex gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={avatarUploading}
+                    >
+                      <Camera className="h-4 w-4 mr-1" />
+                      {avatarUploading ? 'Uploading...' : 'Change Photo'}
+                    </Button>
+                    {avatarPreview && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleAvatarRemove}
+                        disabled={avatarUploading}
+                        className="text-error-500 hover:text-error-600 hover:bg-error-500/10"
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" /> Remove
+                      </Button>
+                    )}
+                  </div>
+                  <p className="text-xs text-neutral-400">JPG, PNG, or WebP. Max 2MB.</p>
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

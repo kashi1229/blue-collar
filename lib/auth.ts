@@ -22,6 +22,7 @@ export async function getCurrentUser(): Promise<User | null> {
       serviceArea: prefs.serviceArea || '',
       phone: prefs.phone || '',
       plan: (prefs.plan as User['plan']) || 'starter',
+      avatarUrl: prefs.avatarUrl || '',
       createdAt: session.$createdAt,
     };
   } catch {
@@ -51,7 +52,7 @@ export async function requireAuth(): Promise<User> {
  * If the user document doesn't exist yet (first onboarding), it creates one.
  */
 export async function updateUserPrefs(
-  prefs: Partial<Pick<User, 'businessName' | 'trade' | 'serviceArea' | 'phone' | 'plan'>>
+  prefs: Partial<Pick<User, 'businessName' | 'trade' | 'serviceArea' | 'phone' | 'plan' | 'avatarUrl'>>
 ): Promise<void> {
   const account = getAppwriteAccount();
   const current = await account.get();

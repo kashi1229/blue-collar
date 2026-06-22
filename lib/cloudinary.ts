@@ -35,22 +35,46 @@ export async function uploadToCloudinary(
 }
 
 export async function uploadImage(file: File): Promise<{ url: string; publicId: string }> {
+  if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_UPLOAD_PRESET) {
+    throw new Error('Cloudinary is not configured. Please set NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME and NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET environment variables.');
+  }
+
   const formData = new FormData();
   formData.append('file', file);
   formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
   formData.append('folder', 'blue-collar-ai/avatars');
   formData.append('transformation', 'w_400,h_400,c_fill,g_face');
 
-  const response = await fetch(
-    `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,
-    {
-      method: 'POST',
-      body: formData,
-    }
-  );
+  let response: Response;
+  try {
+    response = await fetch(
+      `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,
+      {
+        method: 'POST',
+        body: formData,
+      }
+    );
+  } catch {
+    throw new Error('Network error. Please check your internet connection and try again.');
+  }
 
   if (!response.ok) {
-    throw new Error('Image upload failed');
+    const errorData = await response.json().catch(() => ({}));
+    const message = (errorData as { error?: { message?: string } })?.error?.message;
+
+    if (response.status === 401 || response.status === 403) {
+      throw new Error('Cloudinary authentication failed. Check your upload preset configuration.');
+    }
+    if (response.status === 400) {
+      throw new Error(`Invalid upload request: ${message || 'Bad request'}`);
+    }
+    if (response.status === 413) {
+      throw new Error('File is too large for Cloudinary. Maximum size is 10MB.');
+    }
+    if (response.status >= 500) {
+      throw new Error('Cloudinary server error. Please try again later.');
+    }
+    throw new Error(message || `Upload failed with status ${response.status}`);
   }
 
   const data = await response.json();

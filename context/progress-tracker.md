@@ -21,6 +21,7 @@ Update this file after every meaningful implementation change.
 - Phase 21: Parts Assistant — Full Production Rewrite ✅
 - Phase 22: Client Texting AI — Full Production Rewrite ✅
 - Phase 23: Job History — Full Production Rewrite ✅
+- Phase 24: Profile Avatar Upload — Cloudinary Integration ✅
 
 ## Current Goal
 
@@ -562,3 +563,30 @@ Update this file after every meaningful implementation change.
     - Loading skeleton
   - **Fix 5 — Create Invoice Link:** "Create Invoice" action now links to `/invoices/create?jobId={id}` which pre-selects the job and auto-populates client data.
   - **Verification:** Build clean (27 pages), lint 0 errors, all spec verification checklist items pass.
+- **Phase 24: Profile Avatar Upload — Cloudinary Integration Complete:**
+  - **Problem:** Settings page had a non-functional "Change Photo" button that didn't upload to Cloudinary. The User type lacked avatarUrl field. Avatar component only showed initials, never uploaded images.
+  - **Fix 1 — User Type:** Added optional `avatarUrl` field to `User` interface in `types/index.ts`.
+  - **Fix 2 — Auth Integration:** Updated `refreshUser()` in `hooks/use-auth.ts` to read `avatarUrl` from Appwrite Auth prefs. Updated `getCurrentUser()` in `lib/auth.ts` to include `avatarUrl`. Updated `updateUserPrefs()` to accept and sync `avatarUrl` to both Auth prefs and DB collection.
+  - **Fix 3 — Settings Page Avatar Upload:** Rewrote the Profile tab in `app/(dashboard)/settings/page.tsx`:
+    - Hidden file input with `accept="image/jpeg,image/png,image/webp"`
+    - "Change Photo" button triggers file picker
+    - Client-side file validation: type (JPG/PNG/WebP), size (max 2MB)
+    - Instant local preview via `URL.createObjectURL()`
+    - Upload to Cloudinary via `uploadImage()` (400x400 face-cropped)
+    - Loading spinner overlay on avatar during upload
+    - "Uploading..." text on button during upload
+    - Remove button (red, with Trash2 icon) when avatar exists
+    - Reverts to previous avatar on error
+    - Calls `refreshUser()` after successful upload/removal to sync across app
+    - Revokes object URL to prevent memory leaks
+  - **Fix 4 — Cloudinary Error Handling:** Enhanced `uploadImage()` in `lib/cloudinary.ts`:
+    - Validates Cloudinary config (cloud name + upload preset) before upload
+    - Network error handling with descriptive message
+    - HTTP status code-specific error messages (401/403 auth, 400 bad request, 413 too large, 500+ server error)
+    - Parses Cloudinary error response for detailed messages
+  - **Fix 5 — Layout Avatar Updates:** Updated `app/(dashboard)/layout.tsx`:
+    - Sidebar avatar now passes `src={user?.avatarUrl}`
+    - TopBar avatar now passes `src={user?.avatarUrl}`
+    - Avatar component already supports `src` prop with fallback to initials
+  - **Fix 6 — Lint Cleanup:** Removed unused `err` variable in cloudinary.ts catch block.
+  - **Verification:** Build clean (27 pages), lint 0 errors, TypeScript passes.

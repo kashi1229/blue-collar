@@ -120,7 +120,7 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
           </button>
 
           <div className="flex items-center gap-3 px-3 py-2.5">
-            <Avatar name={user?.name || 'User'} size="sm" />
+            <Avatar src={user?.avatarUrl} name={user?.name || 'User'} size="sm" />
             <div className="flex-1 min-w-0">
               <div className="text-sm font-medium text-white truncate">{user?.name || 'User'}</div>
               <div className="text-xs text-neutral-500 truncate">{user?.email || ''}</div>
@@ -187,7 +187,7 @@ function TopBar({
             {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
           </button>
 
-          <Avatar name={user?.name || 'User'} size="sm" className="hidden sm:flex" />
+          <Avatar src={user?.avatarUrl} name={user?.name || 'User'} size="sm" className="hidden sm:flex" />
         </div>
       </div>
     </header>

@@ -65,6 +65,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         serviceArea: prefs.serviceArea || '',
         phone: prefs.phone || '',
         plan: (prefs.plan as User['plan']) || 'starter',
+        avatarUrl: prefs.avatarUrl || '',
         createdAt: session.$createdAt,
       });
     } catch (err: unknown) {
