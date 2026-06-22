@@ -16,6 +16,7 @@ import {
   clearSessionCookieFallback,
   forceCreateSession,
 } from '@/lib/appwrite';
+import { getUser as getUserFromDB } from '@/lib/database';
 import type { User } from '@/types';
 
 // ─── Types ───────────────────────────────────────────────
@@ -56,16 +57,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const session = await account.get();
       const prefs = (session.prefs || {}) as Record<string, string>;
 
+      // Read business data from DB collection (authoritative source)
+      // This ensures data saved during onboarding always appears,
+      // even if Auth prefs are stale or incomplete.
+      let dbData: Partial<User> | null = null;
+      try {
+        dbData = await getUserFromDB(session.$id);
+      } catch {
+        // DB read failed — fall back to Auth prefs only
+      }
+
       setUser({
         $id: session.$id,
         email: session.email,
         name: session.name,
-        businessName: prefs.businessName || '',
-        trade: (prefs.trade as User['trade']) || 'electrician',
-        serviceArea: prefs.serviceArea || '',
-        phone: prefs.phone || '',
-        plan: (prefs.plan as User['plan']) || 'starter',
-        avatarUrl: prefs.avatarUrl || '',
+        businessName: dbData?.businessName || prefs.businessName || '',
+        trade: (dbData?.trade || (prefs.trade as User['trade'])) || 'electrician',
+        serviceArea: dbData?.serviceArea || prefs.serviceArea || '',
+        phone: dbData?.phone || prefs.phone || '',
+        plan: (dbData?.plan || (prefs.plan as User['plan'])) || 'starter',
+        avatarUrl: dbData?.avatarUrl || prefs.avatarUrl || '',
         createdAt: session.$createdAt,
       });
     } catch (err: unknown) {

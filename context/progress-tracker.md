@@ -590,3 +590,15 @@ Update this file after every meaningful implementation change.
     - Avatar component already supports `src` prop with fallback to initials
   - **Fix 6 — Lint Cleanup:** Removed unused `err` variable in cloudinary.ts catch block.
   - **Verification:** Build clean (27 pages), lint 0 errors, TypeScript passes.
+- **Phase 25: Settings Business Data Fix — DB-First User Resolution Complete:**
+  - **Problem:** Settings page Business section (businessName, trade, serviceArea, phone) showed empty fields despite data being entered during onboarding. User data entered in onboarding was not appearing on the Settings page.
+  - **Root cause:** `refreshUser()` in `hooks/use-auth.ts` read user data ONLY from `account.get()` (Appwrite Auth prefs). Appwrite Auth prefs can be stale or incomplete after session refresh, re-authentication, or cross-device login. The onboarding data WAS saved to both Auth prefs AND the `users` DB collection, but `refreshUser()` never consulted the DB collection.
+  - **Fix 1 — `hooks/use-auth.ts`:** `refreshUser()` now reads from BOTH the `users` DB collection (via `getUser()`) AND Appwrite Auth prefs, merging them with DB data taking precedence. DB read failure gracefully falls back to Auth prefs only.
+  - **Fix 2 — `lib/auth.ts`:** `getCurrentUser()` (used by API routes) also now reads from DB collection first, falling back to Auth prefs. Ensures server-side user resolution is equally robust.
+  - **Edge cases handled:**
+    - DB document doesn't exist (new user) → falls back to Auth prefs
+    - DB read fails (network/permissions) → falls back to Auth prefs silently
+    - Auth prefs empty but DB has data → DB data wins
+    - Both sources empty → defaults used (electrician, starter, empty strings)
+    - DB has stale data and Auth prefs have fresh data → DB still wins (onboarding data is authoritative)
+  - **Verification:** Build clean (26 pages), lint 0 errors, TypeScript passes.

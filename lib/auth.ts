@@ -3,6 +3,7 @@ import {
   getAppwriteDatabases,
   appwriteConfig,
 } from '@/lib/appwrite';
+import { getUser as getUserFromDB } from '@/lib/database';
 import type { User } from '@/types';
 
 // ─── Read Current User ───────────────────────────────────
@@ -13,16 +14,24 @@ export async function getCurrentUser(): Promise<User | null> {
     const session = await account.get();
     const prefs = (session.prefs || {}) as Record<string, string>;
 
+    // Try DB collection first (authoritative for business data)
+    let dbData: Record<string, unknown> | null = null;
+    try {
+      dbData = await getUserFromDB(session.$id);
+    } catch {
+      // DB read failed — fall back to Auth prefs only
+    }
+
     return {
       $id: session.$id,
       email: session.email,
       name: session.name,
-      businessName: prefs.businessName || '',
-      trade: (prefs.trade as User['trade']) || 'electrician',
-      serviceArea: prefs.serviceArea || '',
-      phone: prefs.phone || '',
-      plan: (prefs.plan as User['plan']) || 'starter',
-      avatarUrl: prefs.avatarUrl || '',
+      businessName: (dbData?.businessName as string) || prefs.businessName || '',
+      trade: ((dbData?.trade as User['trade']) || (prefs.trade as User['trade'])) || 'electrician',
+      serviceArea: (dbData?.serviceArea as string) || prefs.serviceArea || '',
+      phone: (dbData?.phone as string) || prefs.phone || '',
+      plan: ((dbData?.plan as User['plan']) || (prefs.plan as User['plan'])) || 'starter',
+      avatarUrl: (dbData?.avatarUrl as string) || prefs.avatarUrl || '',
       createdAt: session.$createdAt,
     };
   } catch {
