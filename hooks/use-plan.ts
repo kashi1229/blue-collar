@@ -80,12 +80,12 @@ export function usePlan(): UsePlanReturn {
       const { startDate, endDate } = getCurrentMonthRange();
 
       const [jobs, quotes, invoices, codeLookups, parts, messages] = await Promise.all([
-        countUserDocuments('jobs', userId, 'createdAt', startDate, endDate),
-        countUserDocuments('quotes', userId, 'createdAt', startDate, endDate),
-        countUserDocuments('invoices', userId, 'createdAt', startDate, endDate),
-        countUserDocuments('codeLookups', userId, 'createdAt', startDate, endDate),
-        countUserDocuments('parts', userId, 'createdAt', startDate, endDate),
-        countUserDocuments('messages', userId, 'sentAt', startDate, endDate),
+        countUserDocuments('jobs', userId, '$createdAt', startDate, endDate),
+        countUserDocuments('quotes', userId, '$createdAt', startDate, endDate),
+        countUserDocuments('invoices', userId, '$createdAt', startDate, endDate),
+        countUserDocuments('codeLookups', userId, '$createdAt', startDate, endDate),
+        countUserDocuments('parts', userId, '$createdAt', startDate, endDate),
+        countUserDocuments('messages', userId, '$createdAt', startDate, endDate),
       ]);
 
       setUsage({

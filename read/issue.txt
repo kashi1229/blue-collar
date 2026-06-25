@@ -1,11 +1,12 @@
-database.ts:69 
- GET https://tor.cloud.appwrite.io/v1/databases/6a2cbe5…/collections…2createdAt%22%2C%22values%22%3A%5B%222026-07-01T06%3A59%3A59.000Z%22%5D%7D 400 (Bad Request)
-countUserDocuments	@	database.ts:69
-(anonymous)	@	use-plan.ts:83
-(anonymous)	@	use-plan.ts:108
-<PlanGate>		
-PartsPage	@	page.tsx:254
+use-search.ts:55 
+ GET https://tor.cloud.appwrite.io/v1/databases/6a2cbe5…/collections…D&queries%5B2%5D=%7B%22method%22%3A%22limit%22%2C%22values%22%3A%5B5%5D%7D 400 (Bad Request)
+(anonymous)	@	use-search.ts:55
+(anonymous)	@	top-search.tsx:66
+setTimeout		
+(anonymous)	@	top-search.tsx:64
+<TopSearch>		
+TopBar	@	layout.tsx:178
+<TopBar>		
+DashboardLayout	@	layout.tsx:269
 "use client"		
-Function.all	@	VM157 <anonymous>:1
-Function.all	@	VM157 <anonymous>:1
-Function.all	@	VM157 <anonymous>:1
+Function.all	@	VM48 <anonymous>:1
