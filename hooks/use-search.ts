@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useCallback } from 'react';
-import { getAppwriteDatabases, appwriteConfig, Query } from '@/lib/appwrite';
+import { getAppwriteDatabases } from '@/lib/appwrite';
+import { appwriteConfig } from '@/lib/appwrite-config';
+import { Query } from 'appwrite';
 import { useAuth } from '@/hooks/use-auth';
 
 // ─── Types ───────────────────────────────────────────────
@@ -21,6 +23,16 @@ interface SearchState {
   isLoading: boolean;
   error: string | null;
   query: string;
+}
+
+const FETCH_LIMIT = 50;
+const RESULT_LIMIT = 5;
+
+// ─── Helpers ─────────────────────────────────────────────
+
+function matches(trimmed: string, ...fields: (string | undefined | null)[]): boolean {
+  const lower = trimmed.toLowerCase();
+  return fields.some(f => f && f.toLowerCase().includes(lower));
 }
 
 // ─── Hook ────────────────────────────────────────────────
@@ -47,33 +59,25 @@ export function useSearch() {
       const databases = getAppwriteDatabases();
       const dbId = appwriteConfig.databaseId;
       const userId = user.$id;
-      const limit = 5;
       const allResults: SearchResult[] = [];
+      const baseQueries = [Query.equal('userId', userId), Query.limit(FETCH_LIMIT)];
 
       // Search jobs
       try {
-        const jobs = await databases.listDocuments(
-          dbId,
-          appwriteConfig.collections.jobs,
-          [
-            Query.equal('userId', userId),
-            Query.or([
-              Query.search('title', trimmed),
-              Query.search('clientName', trimmed),
-              Query.search('address', trimmed),
-            ]),
-            Query.limit(limit),
-          ]
-        );
+        const jobs = await databases.listDocuments(dbId, appwriteConfig.collections.jobs, baseQueries);
         for (const doc of jobs.documents) {
           const d = doc as Record<string, unknown>;
+          const title = (d.title as string) || '';
+          const clientName = (d.clientName as string) || '';
+          const address = (d.address as string) || '';
+          if (!matches(trimmed, title, clientName, address)) continue;
+          if (allResults.filter(r => r.type === 'job').length >= RESULT_LIMIT) break;
           allResults.push({
             id: d.$id as string,
             type: 'job',
-            title: (d.title as string) || 'Untitled Job',
-            description: `Client: ${d.clientName || 'N/A'} — Status: ${d.status || 'draft'}`,
+            title: title || 'Untitled Job',
+            description: `Client: ${clientName || 'N/A'} — Status: ${d.status || 'draft'}`,
             href: '/jobs',
-            timestamp: d.createdAt as string | undefined,
             status: d.status as string | undefined,
           });
         }
@@ -81,27 +85,19 @@ export function useSearch() {
 
       // Search invoices
       try {
-        const invoices = await databases.listDocuments(
-          dbId,
-          appwriteConfig.collections.invoices,
-          [
-            Query.equal('userId', userId),
-            Query.or([
-              Query.search('clientName', trimmed),
-              Query.search('notes', trimmed),
-            ]),
-            Query.limit(limit),
-          ]
-        );
+        const invoices = await databases.listDocuments(dbId, appwriteConfig.collections.invoices, baseQueries);
         for (const doc of invoices.documents) {
           const d = doc as Record<string, unknown>;
+          const clientName = (d.clientName as string) || '';
+          const notes = (d.notes as string) || '';
+          if (!matches(trimmed, clientName, notes)) continue;
+          if (allResults.filter(r => r.type === 'invoice').length >= RESULT_LIMIT) break;
           allResults.push({
             id: d.$id as string,
             type: 'invoice',
-            title: `Invoice — ${d.clientName || 'N/A'}`,
+            title: `Invoice — ${clientName || 'N/A'}`,
             description: `$${(d.total as number) || 0} — Status: ${d.status || 'draft'}`,
             href: '/invoices',
-            timestamp: d.createdAt as string | undefined,
             status: d.status as string | undefined,
           });
         }
@@ -109,85 +105,61 @@ export function useSearch() {
 
       // Search code lookups
       try {
-        const codeLookups = await databases.listDocuments(
-          dbId,
-          appwriteConfig.collections.codeLookups,
-          [
-            Query.equal('userId', userId),
-            Query.or([
-              Query.search('question', trimmed),
-              Query.search('answer', trimmed),
-              Query.search('codeReference', trimmed),
-            ]),
-            Query.limit(limit),
-          ]
-        );
+        const codeLookups = await databases.listDocuments(dbId, appwriteConfig.collections.codeLookups, baseQueries);
         for (const doc of codeLookups.documents) {
           const d = doc as Record<string, unknown>;
+          const question = (d.question as string) || '';
+          const answer = (d.answer as string) || '';
+          const codeReference = (d.codeReference as string) || '';
+          if (!matches(trimmed, question, answer, codeReference)) continue;
+          if (allResults.filter(r => r.type === 'code_lookup').length >= RESULT_LIMIT) break;
           allResults.push({
             id: d.$id as string,
             type: 'code_lookup',
-            title: (d.question as string) || 'Code Lookup',
-            description: `${d.codeReference || ''} — ${(d.answer as string || '').slice(0, 80)}...`,
+            title: question || 'Code Lookup',
+            description: `${codeReference || ''} ${answer ? '— ' + answer.slice(0, 80) : ''}`,
             href: '/code-lookup',
-            timestamp: d.createdAt as string | undefined,
           });
         }
       } catch { /* code_lookups collection may not exist */ }
 
       // Search parts
       try {
-        const parts = await databases.listDocuments(
-          dbId,
-          appwriteConfig.collections.parts,
-          [
-            Query.equal('userId', userId),
-            Query.or([
-              Query.search('description', trimmed),
-              Query.search('name', trimmed),
-              Query.search('partNumber', trimmed),
-              Query.search('supplier', trimmed),
-            ]),
-            Query.limit(limit),
-          ]
-        );
+        const parts = await databases.listDocuments(dbId, appwriteConfig.collections.parts, baseQueries);
         for (const doc of parts.documents) {
           const d = doc as Record<string, unknown>;
+          const name = (d.name as string) || '';
+          const description = (d.description as string) || '';
+          const partNumber = (d.partNumber as string) || '';
+          const supplier = (d.supplier as string) || '';
+          if (!matches(trimmed, name, description, partNumber, supplier)) continue;
+          if (allResults.filter(r => r.type === 'part').length >= RESULT_LIMIT) break;
           allResults.push({
             id: d.$id as string,
             type: 'part',
-            title: (d.name as string) || (d.description as string) || 'Part',
-            description: `${d.partNumber || ''} — ${d.supplier || ''} — $${(d.price as number) || 0}`,
+            title: name || description || 'Part',
+            description: `${partNumber || ''} ${supplier ? '— ' + supplier : ''}${d.price ? ' — $' + d.price : ''}`,
             href: '/parts',
-            timestamp: d.createdAt as string | undefined,
           });
         }
       } catch { /* parts collection may not exist */ }
 
       // Search messages
       try {
-        const messages = await databases.listDocuments(
-          dbId,
-          appwriteConfig.collections.messages,
-          [
-            Query.equal('userId', userId),
-            Query.or([
-              Query.search('content', trimmed),
-              Query.search('clientName', trimmed),
-              Query.search('clientPhone', trimmed),
-            ]),
-            Query.limit(limit),
-          ]
-        );
+        const messages = await databases.listDocuments(dbId, appwriteConfig.collections.messages, baseQueries);
         for (const doc of messages.documents) {
           const d = doc as Record<string, unknown>;
+          const content = (d.content as string) || '';
+          const clientName = (d.clientName as string) || '';
+          const clientPhone = (d.clientPhone as string) || '';
+          if (!matches(trimmed, content, clientName, clientPhone)) continue;
+          if (allResults.filter(r => r.type === 'message').length >= RESULT_LIMIT) break;
           allResults.push({
             id: d.$id as string,
             type: 'message',
-            title: `Message — ${d.clientName || d.clientPhone || 'Unknown'}`,
-            description: (d.content as string || '').slice(0, 80),
+            title: `Message — ${clientName || clientPhone || 'Unknown'}`,
+            description: (content || '').slice(0, 80),
             href: '/messages',
-            timestamp: d.sentAt as string | undefined,
           });
         }
       } catch { /* messages collection may not exist */ }
