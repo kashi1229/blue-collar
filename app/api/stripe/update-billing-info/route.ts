@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/api-auth';
 import { getStripe, isStripeConfigured } from '@/lib/stripe';
 import { getAdminDatabases, isServerAppwriteConfigured } from '@/lib/server-appwrite';
-import { appwriteConfig } from '@/lib/appwrite';
+import { appwriteConfig } from '@/lib/appwrite-config';
 
 export async function POST(request: NextRequest) {
   try {

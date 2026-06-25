@@ -1,5 +1,6 @@
 import { getAdminDatabases } from '@/lib/server-appwrite';
-import { appwriteConfig, Query } from '@/lib/appwrite';
+import { appwriteConfig } from '@/lib/appwrite-config';
+import { Query } from 'node-appwrite';
 import { getPlanLimits, type PlanId } from '@/lib/plans';
 
 export type UsageFeature =

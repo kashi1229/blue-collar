@@ -717,3 +717,46 @@ Replace the entire billing system with production-grade subscription lifecycle s
 - `npm run build` — clean (19 static + 15 dynamic routes)
 - `npm run lint` — 0 errors in application code (only pre-existing warnings in opencode system plugins)
 
+---
+
+## Current Session: Config Extraction Fix (appwriteConfig `undefined` Server-Side)
+
+### Problem
+`POST /api/ai/quote` returned `500: Cannot read properties of undefined (reading 'users')` because `appwriteConfig.collections` was `undefined` when imported server-side. Same issue on all 4 AI endpoints + 3 Stripe endpoints.
+
+### Root Cause
+`appwriteConfig` was defined in `lib/appwrite.ts` which has a `'use client'` directive. When imported from server-side API routes via Turbopack, the `'use client'` boundary caused the module's exports to be stripped/proxied, resolving `appwriteConfig` to an empty object (or partial object missing `collections`/`buckets`).
+
+### Fix
+Created `lib/appwrite-config.ts` — config-only module with NO `'use client'` directive, using the same `process.env` pattern. Updated `lib/appwrite.ts` to import and re-export `appwriteConfig` from the new file. Updated all server-side API routes (+ `usage-enforcement.ts`, `database.ts`, `auth.ts`) to import `appwriteConfig` directly from `@/lib/appwrite-config`.
+
+### Files Changed
+- **Created:** `lib/appwrite-config.ts`
+- **Edited:** `lib/appwrite.ts` (moved config def → re-export)
+- **Edited:** `app/api/ai/quote/route.ts`, `code-lookup/route.ts`, `message/route.ts`, `parts/route.ts`
+- **Edited:** `app/api/stripe/webhook/route.ts`, `subscription/route.ts`, `update-billing-info/route.ts`
+- **Edited:** `lib/usage-enforcement.ts`, `lib/database.ts`, `lib/auth.ts`
+
+### Remaining Issue
+`APPWRITE_API_KEY` env var value is wrong in `.env.local` — it's set to the project ID (`6a2cbdc8003b5f8d8d1e`) instead of an actual API key. Generate a real API key from Appwrite Console (Settings → API Keys → scopes: documents.read, documents.write, users.read, users.write) and update the value.
+
+---
+
+## Current Session: Auth `Failed to fetch` Retry Logic
+
+### Problem
+Browser console shows `TypeError: Failed to fetch` at `account.get()` in `hooks/use-auth.ts:70`. This is a network-level error when the browser can't reach the Appwrite server. On transient failures (momentary wifi dropout, DNS hiccup), the user was immediately treated as logged out and redirected to `/sign-in`.
+
+### Fix
+Added retry logic to `refreshUser()`:
+- `fetchAccountWithRetry()` — retries `account.get()` up to 2 times with 1.5s delay between attempts on `TypeError: Failed to fetch` only
+- Other errors (401 no session, 4xx/5xx from server) are thrown immediately — no retry
+- After all retries are exhausted, the function throws and the existing catch block handles it
+- Network errors now log as `console.warn` with a clear message, while other errors log as `console.error`
+
+### Files Changed
+- **Edited:** `hooks/use-auth.ts`
+
+### Verification
+- `npm run build` — ✅ clean (32 routes)
+

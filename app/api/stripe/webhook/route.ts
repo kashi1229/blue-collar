@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getStripe, constructWebhookEvent, isStripeConfigured } from '@/lib/stripe';
 import { getAdminDatabases, isServerAppwriteConfigured } from '@/lib/server-appwrite';
-import { appwriteConfig } from '@/lib/appwrite';
+import { appwriteConfig } from '@/lib/appwrite-config';
 import { PLANS } from '@/lib/plans';
 import type Stripe from 'stripe';
 

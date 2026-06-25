@@ -1,8 +1,8 @@
 import {
   getAppwriteAccount,
   getAppwriteDatabases,
-  appwriteConfig,
 } from '@/lib/appwrite';
+import { appwriteConfig } from '@/lib/appwrite-config';
 import { getUser as getUserFromDB } from '@/lib/database';
 import type { User } from '@/types';
 

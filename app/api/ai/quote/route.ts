@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/api-auth';
 import { generateQuote, isOpenCodeConfigured } from '@/lib/ai';
 import { getAdminDatabases, isServerAppwriteConfigured } from '@/lib/server-appwrite';
-import { appwriteConfig } from '@/lib/appwrite';
+import { appwriteConfig } from '@/lib/appwrite-config';
 import { getUsage } from '@/lib/usage-enforcement';
 
 export async function POST(request: NextRequest) {

@@ -19,7 +19,33 @@ import {
 import { getUser as getUserFromDB } from '@/lib/database';
 import type { User } from '@/types';
 
-// ─── Types ───────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────
+
+const MAX_RETRIES = 2;
+const RETRY_DELAY_MS = 1500;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function isNetworkError(err: unknown): boolean {
+  return err instanceof TypeError && err.message === 'Failed to fetch';
+}
+
+async function fetchAccountWithRetry(account: ReturnType<typeof getAppwriteAccount>, retries = MAX_RETRIES) {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      return await account.get();
+    } catch (err: unknown) {
+      if (isNetworkError(err) && attempt < retries) {
+        await sleep(RETRY_DELAY_MS);
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error('fetchAccountWithRetry: all retries exhausted');
+}
 
 /**
  * Resolves a field value from DB (authoritative) → Auth prefs → default.
@@ -67,7 +93,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     try {
       const account = getAppwriteAccount();
-      const session = await account.get();
+      const session = await fetchAccountWithRetry(account);
       const prefs = (session.prefs || {}) as Record<string, string>;
 
       // Read business data from DB collection (authoritative source)
@@ -105,7 +131,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // 401 means no active session — expected for logged-out users, don't log
       const code = (err as { code?: number })?.code;
       if (code !== 401) {
-        console.error('Auth session check failed:', err);
+        if (isNetworkError(err)) {
+          console.warn('Auth: Cannot reach Appwrite server — check your connection');
+        } else {
+          console.error('Auth session check failed:', err);
+        }
       }
       setUser(null);
     } finally {

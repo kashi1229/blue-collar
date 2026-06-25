@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/api-auth';
 import { getStripe, findOrCreateCustomer, isStripeConfigured } from '@/lib/stripe';
 import { getAdminDatabases, isServerAppwriteConfigured } from '@/lib/server-appwrite';
-import { appwriteConfig } from '@/lib/appwrite';
+import { appwriteConfig } from '@/lib/appwrite-config';
 import { getStripePriceId, getPlanById, type BillingInterval } from '@/lib/plans';
 
 export async function POST(request: NextRequest) {

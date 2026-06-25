@@ -1,30 +1,12 @@
 'use client';
 
 import { Client, Account, Databases, Storage, Query, AppwriteException } from 'appwrite';
+import { appwriteConfig } from './appwrite-config';
 
 // ─── Config ──────────────────────────────────────────────
 
-const ENDPOINT = process.env.NEXT_PUBLIC_APPWRITE_ENDPOINT || 'https://cloud.appwrite.io/v1';
-const PROJECT_ID = process.env.NEXT_PUBLIC_APPWRITE_PROJECT_ID || '';
-
-export const appwriteConfig = {
-  endpoint: ENDPOINT,
-  projectId: PROJECT_ID,
-  databaseId: process.env.NEXT_PUBLIC_APPWRITE_DATABASE_ID || '',
-  collections: {
-    users: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_USERS || '',
-    jobs: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_JOBS || '',
-    quotes: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_QUOTES || '',
-    invoices: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_INVOICES || '',
-    parts: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_PARTS || '',
-    codeLookups: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_CODE_LOOKUPS || '',
-    messages: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_MESSAGES || '',
-  },
-  buckets: {
-    documents: process.env.NEXT_PUBLIC_APPWRITE_BUCKET_DOCUMENTS || '',
-    avatars: process.env.NEXT_PUBLIC_APPWRITE_BUCKET_AVATARS || '',
-  },
-};
+const ENDPOINT = appwriteConfig.endpoint;
+const PROJECT_ID = appwriteConfig.projectId;
 
 // ─── Env Validation ──────────────────────────────────────
 
@@ -162,4 +144,4 @@ export async function forceCreateSession(email: string, password: string): Promi
   }
 }
 
-export { Query };
+export { Query, appwriteConfig };

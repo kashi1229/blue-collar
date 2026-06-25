@@ -1,8 +1,8 @@
 import {
   getAppwriteDatabases,
-  appwriteConfig,
-  Query,
 } from '@/lib/appwrite';
+import { appwriteConfig } from '@/lib/appwrite-config';
+import { Query } from 'appwrite';
 import type {
   User,
   Job,
