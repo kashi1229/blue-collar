@@ -66,6 +66,10 @@
 | `users` | `stripeSubscriptionId` | String | 256 | No | `""` |
 | `users` | `subscriptionStatus` | String | 50 | No | `""` |
 | `users` | `currentPeriodEnd` | String | 30 | No | `""` |
+| `users` | `notifyEmail` | String | 10 | No | `"true"` |
+| `users` | `notifySms` | String | 10 | No | `"true"` |
+| `users` | `notifyPush` | String | 10 | No | `"false"` |
+| `users` | `notifyMarketing` | String | 10 | No | `"false"` |
 | `jobs` | `createdAt` | String | 30 | No | `""` |
 | `jobs` | `completedAt` | String | 30 | No | `""` |
 | `quotes` | `createdAt` | String | 30 | No | `""` |
@@ -115,6 +119,10 @@ Stores user profile and business information. This is the root collection — ev
 | 12 | `stripeSubscriptionId` | string | no | `""` | Stripe subscription ID for active plan. |
 | 13 | `subscriptionStatus` | string | no | `""` | Subscription status: `active`, `canceled`, `past_due`, `trialing`, or empty. |
 | 14 | `currentPeriodEnd` | string | no | `""` | ISO 8601 timestamp of current billing period end. |
+| 15 | `notifyEmail` | string | no | `"true"` | Email notification preference. `"true"` or `"false"`. |
+| 16 | `notifySms` | string | no | `"true"` | SMS notification preference. `"true"` or `"false"`. |
+| 17 | `notifyPush` | string | no | `"false"` | Push notification preference. `"true"` or `"false"`. |
+| 18 | `notifyMarketing` | string | no | `"false"` | Marketing email preference. `"true"` or `"false"`. |
 
 ### Indexes
 
@@ -142,9 +150,10 @@ Stores user profile and business information. This is the root collection — ev
 
 ### Notes
 
-- User data is stored in **two places**: Appwrite Auth (name, email) and the `users` collection (businessName, trade, serviceArea, phone, plan, avatarUrl).
+- User data is stored in **two places**: Appwrite Auth (name, email) and the `users` collection (businessName, trade, serviceArea, phone, plan, avatarUrl, notifyEmail, notifySms, notifyPush, notifyMarketing).
 - `lib/auth.ts` reads from the Appwrite Auth session, not the database collection, for the current user.
 - The `users` collection stores persistent business data that survives session changes.
+- Notification preferences are stored as `"true"`/`"false"` strings (not booleans) because Appwrite Auth prefs only supports string values.
 
 ---
 
@@ -602,6 +611,11 @@ Every actual query in the codebase and which index it uses:
                          │  serviceArea    │
                          │  phone          │
                          │  plan           │
+                         │  avatarUrl      │
+                         │  notifyEmail    │
+                         │  notifySms      │
+                         │  notifyPush     │
+                         │  notifyMarketing│
                          └────────┬────────┘
                                   │
           ┌───────────┬───────────┼───────────┬───────────┬───────────┐

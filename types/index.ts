@@ -17,6 +17,10 @@ export interface User {
   taxId?: string;
   stripeDefaultPaymentMethodId?: string;
   avatarUrl?: string;
+  notifyEmail?: string;
+  notifySms?: string;
+  notifyPush?: string;
+  notifyMarketing?: string;
   createdAt?: string;
 }
 

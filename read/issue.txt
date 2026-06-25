@@ -1,12 +1,15 @@
-use-search.ts:55 
- GET https://tor.cloud.appwrite.io/v1/databases/6a2cbe5…/collections…D&queries%5B2%5D=%7B%22method%22%3A%22limit%22%2C%22values%22%3A%5B5%5D%7D 400 (Bad Request)
-(anonymous)	@	use-search.ts:55
-(anonymous)	@	top-search.tsx:66
-setTimeout		
-(anonymous)	@	top-search.tsx:64
-<TopSearch>		
-TopBar	@	layout.tsx:178
-<TopBar>		
-DashboardLayout	@	layout.tsx:269
-"use client"		
-Function.all	@	VM48 <anonymous>:1
+1/1
+
+Next.js 16.2.9
+Turbopack
+Console AppwriteException
+
+
+
+Invalid document structure: Unknown attribute: "notifyEmail"
+Call Stack
+3
+
+Show 2 ignore-listed frame(s)
+Generator.next
+<anonymous>

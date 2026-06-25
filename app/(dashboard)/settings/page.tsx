@@ -37,6 +37,12 @@ export default function SettingsPage() {
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [notifications, setNotifications] = useState({
+    notifyEmail: true,
+    notifySms: true,
+    notifyPush: false,
+    notifyMarketing: false,
+  });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -51,6 +57,12 @@ export default function SettingsPage() {
         phone: user.phone || '',
       }));
       setAvatarPreview(user.avatarUrl || null);
+      setNotifications({
+        notifyEmail: user.notifyEmail !== 'false',
+        notifySms: user.notifySms !== 'false',
+        notifyPush: user.notifyPush === 'true',
+        notifyMarketing: user.notifyMarketing === 'true',
+      });
     }
   }, [user, isSaving]);
 
@@ -66,6 +78,10 @@ export default function SettingsPage() {
         trade: userState.trade as 'electrician' | 'plumber' | 'hvac' | 'general',
         serviceArea: userState.serviceArea,
         phone: userState.phone,
+        notifyEmail: String(notifications.notifyEmail),
+        notifySms: String(notifications.notifySms),
+        notifyPush: String(notifications.notifyPush),
+        notifyMarketing: String(notifications.notifyMarketing),
       });
       // Sync user state from DB so the UI reflects persisted data
       await refreshUser();
@@ -255,26 +271,34 @@ export default function SettingsPage() {
           {activeTab === 'notifications' && (
             <div className="space-y-6">
               <h2 className="text-lg font-semibold text-neutral-900 dark:text-white">Notifications</h2>
+              <p className="text-sm text-neutral-500">Choose which notifications you want to receive.</p>
               <div className="space-y-4">
                 {[
-                  { label: 'Email Notifications', desc: 'Receive updates via email', default: true },
-                  { label: 'SMS Notifications', desc: 'Get text alerts for payments', default: true },
-                  { label: 'Push Notifications', desc: 'Browser push notifications', default: false },
-                  { label: 'Marketing Emails', desc: 'Product updates and tips', default: false },
+                  { key: 'notifyEmail', label: 'Email Notifications', desc: 'Receive updates and alerts via email' },
+                  { key: 'notifySms', label: 'SMS Notifications', desc: 'Get text alerts for payments and updates' },
+                  { key: 'notifyPush', label: 'Push Notifications', desc: 'Browser push notifications for activity' },
+                  { key: 'notifyMarketing', label: 'Marketing Emails', desc: 'Product updates, tips, and promotions' },
                 ].map(item => (
-                  <div key={item.label} className="flex items-center justify-between py-3 border-b border-neutral-100 dark:border-neutral-800 last:border-0">
+                  <div key={item.key} className="flex items-center justify-between py-3 border-b border-neutral-100 dark:border-neutral-800 last:border-0">
                     <div>
                       <p className="text-sm font-medium text-neutral-900 dark:text-white">{item.label}</p>
                       <p className="text-xs text-neutral-500">{item.desc}</p>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" defaultChecked={item.default} className="sr-only peer" />
+                      <input
+                        type="checkbox"
+                        checked={notifications[item.key as keyof typeof notifications]}
+                        onChange={e => setNotifications(prev => ({ ...prev, [item.key]: e.target.checked }))}
+                        className="sr-only peer"
+                      />
                       <div className="w-11 h-6 bg-neutral-200 dark:bg-neutral-700 peer-focus:ring-2 peer-focus:ring-brand-500/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-500"></div>
                     </label>
                   </div>
                 ))}
               </div>
-              <Button onClick={handleSave} isLoading={isSaving} disabled={isSaving}><Save className="h-4 w-4 mr-1" /> Save Preferences</Button>
+              <Button onClick={handleSave} isLoading={isSaving} disabled={isSaving}>
+                <Save className="h-4 w-4 mr-1" /> Save Preferences
+              </Button>
             </div>
           )}
 

@@ -53,6 +53,10 @@ export async function getCurrentUser(): Promise<User | null> {
       taxId: resolveField(dbData?.taxId as string | undefined, prefs.taxId, ''),
       stripeDefaultPaymentMethodId: resolveField(dbData?.stripeDefaultPaymentMethodId as string | undefined, prefs.stripeDefaultPaymentMethodId, ''),
       avatarUrl: resolveField(dbData?.avatarUrl as string | undefined, prefs.avatarUrl, ''),
+      notifyEmail: resolveField(dbData?.notifyEmail as string | undefined, prefs.notifyEmail, 'true'),
+      notifySms: resolveField(dbData?.notifySms as string | undefined, prefs.notifySms, 'true'),
+      notifyPush: resolveField(dbData?.notifyPush as string | undefined, prefs.notifyPush, 'false'),
+      notifyMarketing: resolveField(dbData?.notifyMarketing as string | undefined, prefs.notifyMarketing, 'false'),
       createdAt: session.$createdAt,
     };
   } catch {
@@ -84,6 +88,7 @@ const DB_USER_ATTRIBUTES = [
   'phone', 'plan', 'avatarUrl', 'createdAt',
   'stripeCustomerId', 'stripeSubscriptionId', 'subscriptionStatus', 'currentPeriodEnd',
   'billingInterval', 'billingEmail', 'billingAddress', 'taxId', 'stripeDefaultPaymentMethodId',
+  'notifyEmail', 'notifySms', 'notifyPush', 'notifyMarketing',
 ] as const;
 
 function pickDbAttrs(source: Record<string, unknown>): Record<string, string> {
@@ -110,7 +115,7 @@ function pickDbAttrs(source: Record<string, unknown>): Record<string, string> {
  * @throws Error if Auth prefs update fails OR DB sync fails (after create fallback)
  */
 export async function updateUserPrefs(
-  prefs: Partial<Pick<User, 'businessName' | 'trade' | 'serviceArea' | 'phone' | 'plan' | 'avatarUrl' | 'stripeCustomerId' | 'stripeSubscriptionId' | 'subscriptionStatus' | 'currentPeriodEnd' | 'billingInterval' | 'billingEmail' | 'billingAddress' | 'taxId' | 'stripeDefaultPaymentMethodId'>>
+  prefs: Partial<Pick<User, 'businessName' | 'trade' | 'serviceArea' | 'phone' | 'plan' | 'avatarUrl' | 'stripeCustomerId' | 'stripeSubscriptionId' | 'subscriptionStatus' | 'currentPeriodEnd' | 'billingInterval' | 'billingEmail' | 'billingAddress' | 'taxId' | 'stripeDefaultPaymentMethodId' | 'notifyEmail' | 'notifySms' | 'notifyPush' | 'notifyMarketing'>>
 ): Promise<void> {
   const account = getAppwriteAccount();
   const current = await account.get();

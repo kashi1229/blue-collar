@@ -125,6 +125,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         taxId: resolveField(dbData?.taxId, prefs.taxId, ''),
         stripeDefaultPaymentMethodId: resolveField(dbData?.stripeDefaultPaymentMethodId, prefs.stripeDefaultPaymentMethodId, ''),
         avatarUrl: resolveField(dbData?.avatarUrl, prefs.avatarUrl, ''),
+        notifyEmail: resolveField(dbData?.notifyEmail, prefs.notifyEmail, 'true'),
+        notifySms: resolveField(dbData?.notifySms, prefs.notifySms, 'true'),
+        notifyPush: resolveField(dbData?.notifyPush, prefs.notifyPush, 'false'),
+        notifyMarketing: resolveField(dbData?.notifyMarketing, prefs.notifyMarketing, 'false'),
         createdAt: session.$createdAt,
       });
     } catch (err: unknown) {
