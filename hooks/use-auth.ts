@@ -93,6 +93,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         stripeSubscriptionId: resolveField(dbData?.stripeSubscriptionId, prefs.stripeSubscriptionId, ''),
         subscriptionStatus: resolveField(dbData?.subscriptionStatus, prefs.subscriptionStatus, '') as User['subscriptionStatus'],
         currentPeriodEnd: resolveField(dbData?.currentPeriodEnd, prefs.currentPeriodEnd, ''),
+        billingInterval: resolveField(dbData?.billingInterval, prefs.billingInterval, 'month') as 'month' | 'year',
+        billingEmail: resolveField(dbData?.billingEmail, prefs.billingEmail, ''),
+        billingAddress: resolveField(dbData?.billingAddress, prefs.billingAddress, ''),
+        taxId: resolveField(dbData?.taxId, prefs.taxId, ''),
+        stripeDefaultPaymentMethodId: resolveField(dbData?.stripeDefaultPaymentMethodId, prefs.stripeDefaultPaymentMethodId, ''),
         avatarUrl: resolveField(dbData?.avatarUrl, prefs.avatarUrl, ''),
         createdAt: session.$createdAt,
       });

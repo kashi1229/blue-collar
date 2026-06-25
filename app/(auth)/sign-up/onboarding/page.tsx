@@ -213,8 +213,8 @@ export default function OnboardingPage() {
                     )}
                   </div>
                   <p className="text-2xl font-bold text-neutral-900 dark:text-white mb-1">
-                    {plan.price === 0 ? 'Free' : `$${plan.price}`}
-                    {plan.price > 0 && <span className="text-sm font-normal text-neutral-500">/mo</span>}
+                    {plan.monthlyPrice === 0 ? 'Free' : `$${plan.monthlyPrice}`}
+                    {plan.monthlyPrice > 0 && <span className="text-sm font-normal text-neutral-500">/mo</span>}
                   </p>
                   <p className="text-sm text-neutral-500 mb-3">{plan.description}</p>
                   <ul className="space-y-1.5">
@@ -266,7 +266,7 @@ export default function OnboardingPage() {
                     <span className="text-neutral-500">Plan</span>
                     <span className="font-medium text-neutral-900 dark:text-white">
                       {PLANS.find(p => p.id === selectedPlan)?.name || 'Free'}
-                      {selectedPlan !== 'free' && ` — $${PLANS.find(p => p.id === selectedPlan)?.price}/mo`}
+                      {selectedPlan !== 'free' && ` — $${PLANS.find(p => p.id === selectedPlan)?.monthlyPrice}/mo`}
                     </span>
                   </div>
                 </div>

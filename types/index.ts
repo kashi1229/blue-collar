@@ -9,8 +9,13 @@ export interface User {
   plan: 'free' | 'starter' | 'pro' | 'business';
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
-  subscriptionStatus?: 'active' | 'canceled' | 'past_due' | 'trialing' | '';
+  subscriptionStatus?: 'active' | 'canceled' | 'past_due' | 'trialing' | 'incomplete' | '';
   currentPeriodEnd?: string;
+  billingInterval?: 'month' | 'year';
+  billingEmail?: string;
+  billingAddress?: string;
+  taxId?: string;
+  stripeDefaultPaymentMethodId?: string;
   avatarUrl?: string;
   createdAt?: string;
 }

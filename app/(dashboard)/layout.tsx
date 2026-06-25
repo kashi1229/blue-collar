@@ -6,7 +6,7 @@ import { useRouter, usePathname } from 'next/navigation';
 
 import {
   LayoutDashboard, Mic, Search, FileText, Package,
-  MessageSquare, Clock, Settings, LogOut, Menu, X,
+  MessageSquare, Clock, CreditCard, Settings, LogOut, Menu, X,
   Sun, Moon,
 } from 'lucide-react';
 
@@ -28,6 +28,7 @@ const navItems = [
   { href: '/parts', label: 'Parts', icon: Package },
   { href: '/messages', label: 'Messages', icon: MessageSquare },
   { href: '/jobs', label: 'Job History', icon: Clock },
+  { href: '/billing', label: 'Billing', icon: CreditCard },
 ];
 
 const bottomNavItems = [
@@ -36,6 +37,7 @@ const bottomNavItems = [
   { href: '/invoices', label: 'Invoices', icon: FileText },
   { href: '/messages', label: 'Messages', icon: MessageSquare },
   { href: '/jobs', label: 'Jobs', icon: Clock },
+  { href: '/billing', label: 'Billing', icon: CreditCard },
 ];
 
 // ─── Sidebar ─────────────────────────────────────────────

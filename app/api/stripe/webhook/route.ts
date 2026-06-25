@@ -1,78 +1,78 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextRequest, NextResponse } from 'next/server';
 import { getStripe, constructWebhookEvent, isStripeConfigured } from '@/lib/stripe';
-import { updateUser, updateInvoice } from '@/lib/database';
-import { PLANS, type PlanId } from '@/lib/plans';
+import { getAdminDatabases, isServerAppwriteConfigured } from '@/lib/server-appwrite';
+import { appwriteConfig } from '@/lib/appwrite';
+import { PLANS } from '@/lib/plans';
 import type Stripe from 'stripe';
 
 export async function POST(request: NextRequest) {
   try {
-    // 1. Check Stripe config
     if (!isStripeConfigured()) {
-      return NextResponse.json(
-        { error: 'Stripe is not configured' },
-        { status: 503 }
-      );
+      return NextResponse.json({ error: 'Stripe not configured' }, { status: 503 });
     }
 
-    // 2. Get raw body and signature
+    if (!isServerAppwriteConfigured()) {
+      return NextResponse.json({ error: 'Server Appwrite not configured' }, { status: 503 });
+    }
+
     const body = await request.text();
     const signature = request.headers.get('stripe-signature');
 
     if (!signature) {
-      return NextResponse.json(
-        { error: 'Missing stripe-signature header' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Missing stripe-signature' }, { status: 400 });
     }
 
-    // 3. Verify webhook signature and construct event
     let event: Stripe.Event;
     try {
       event = constructWebhookEvent(body, signature);
     } catch (err) {
       console.error('Webhook signature verification failed:', err);
-      return NextResponse.json(
-        { error: 'Invalid signature' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
     }
 
-    // 4. Handle the event
+    const db = getAdminDatabases();
+    const usersCollection = appwriteConfig.collections.users;
+
+    const findPlanByPriceId = (priceId: string) =>
+      PLANS.find(p => p.stripePriceId === priceId || p.stripePriceIdAnnual === priceId);
+
     switch (event.type) {
-      // ─── Invoice Payment Events (one-time + subscription) ───
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session;
 
-        // Handle subscription checkout completion
         if (session.mode === 'subscription' && session.subscription) {
           const userId = session.metadata?.userId;
-          const planId = session.metadata?.planId as PlanId | undefined;
+          const planId = session.metadata?.planId;
+          const billingInterval = session.metadata?.billingInterval as 'month' | 'year' | undefined;
+          const stripe = getStripe();
+          const sub = await stripe.subscriptions.retrieve(session.subscription as string) as any;
+          const currentPeriodEnd = sub.current_period_end
+            ? new Date(sub.current_period_end * 1000).toISOString()
+            : '';
 
-            if (userId && planId) {
-              try {
-                const stripe = getStripe();
-                const subscription = await stripe.subscriptions.retrieve(
-                  session.subscription as string
-                ) as unknown as Stripe.Subscription;
-
-                await updateUser(userId, {
-                  plan: planId,
-                  stripeSubscriptionId: subscription.id,
-                  stripeCustomerId: session.customer as string,
-                  subscriptionStatus: 'active',
-                });
+          if (userId) {
+            try {
+              await db.updateDocument(appwriteConfig.databaseId, usersCollection, userId, {
+                plan: planId || 'free',
+                stripeSubscriptionId: sub.id,
+                stripeCustomerId: session.customer as string,
+                subscriptionStatus: sub.status === 'active' ? 'active' : 'trialing',
+                currentPeriodEnd,
+                billingInterval: billingInterval || 'month',
+                stripeDefaultPaymentMethodId: '',
+              });
             } catch (err) {
-              console.error(`Failed to process subscription checkout for user ${userId}:`, err);
+              console.error(`Failed to update user ${userId} after checkout:`, err);
             }
           }
-          break;
         }
 
-        // Handle invoice payment checkout completion (existing flow)
         const invoiceId = session.metadata?.invoiceId;
         if (invoiceId) {
           try {
-            await updateInvoice(invoiceId, {
+            const invoicesCollection = appwriteConfig.collections.invoices;
+            await db.updateDocument(appwriteConfig.databaseId, invoicesCollection, invoiceId, {
               status: 'paid',
               paidAt: new Date().toISOString(),
               stripePaymentId: (session.payment_intent as string) || session.id,
@@ -87,10 +87,10 @@ export async function POST(request: NextRequest) {
       case 'checkout.session.expired': {
         const session = event.data.object as Stripe.Checkout.Session;
         const invoiceId = session.metadata?.invoiceId;
-
         if (invoiceId) {
           try {
-            await updateInvoice(invoiceId, {
+            const invoicesCollection = appwriteConfig.collections.invoices;
+            await db.updateDocument(appwriteConfig.databaseId, invoicesCollection, invoiceId, {
               status: 'draft',
               stripePaymentId: '',
             });
@@ -101,13 +101,88 @@ export async function POST(request: NextRequest) {
         break;
       }
 
+      case 'customer.subscription.updated': {
+        const subscription = event.data.object as any;
+        const userId = subscription.metadata?.userId;
+
+        if (!userId) {
+          break;
+        }
+
+        try {
+          const statusMap: Record<string, string> = {
+            active: 'active',
+            canceled: 'canceled',
+            past_due: 'past_due',
+            trialing: 'trialing',
+            unpaid: 'past_due',
+            incomplete_expired: 'canceled',
+            incomplete: '',
+            paused: 'canceled',
+          };
+          const mappedStatus = statusMap[subscription.status] || '';
+
+          const currentPeriodEnd = subscription.current_period_end
+            ? new Date(subscription.current_period_end * 1000).toISOString()
+            : '';
+
+          let planIdFromPrice: string | undefined;
+          const priceId = subscription.items?.data[0]?.price?.id;
+          if (priceId) {
+            const planDef = findPlanByPriceId(priceId);
+            if (planDef) {
+              planIdFromPrice = planDef.id;
+            }
+          }
+
+          await db.updateDocument(appwriteConfig.databaseId, usersCollection, userId, {
+            plan: planIdFromPrice || 'free',
+            subscriptionStatus: mappedStatus,
+            currentPeriodEnd,
+          });
+        } catch (err) {
+          console.error(`Failed to update subscription for user ${userId}:`, err);
+        }
+        break;
+      }
+
+      case 'customer.subscription.deleted': {
+        const subscription = event.data.object as any;
+        const userId = subscription.metadata?.userId;
+
+        if (userId) {
+          try {
+            await db.updateDocument(appwriteConfig.databaseId, usersCollection, userId, {
+              plan: 'free',
+              stripeSubscriptionId: '',
+              subscriptionStatus: '',
+              currentPeriodEnd: '',
+              billingInterval: 'month',
+              stripeDefaultPaymentMethodId: '',
+            });
+          } catch (err) {
+            console.error(`Failed to process subscription deletion for user ${userId}:`, err);
+          }
+        }
+        break;
+      }
+
+      case 'invoice.paid': {
+        break;
+      }
+
+      case 'invoice.payment_failed': {
+        break;
+      }
+
       case 'payment_intent.payment_failed': {
         const paymentIntent = event.data.object as Stripe.PaymentIntent;
         const invoiceId = paymentIntent.metadata?.invoiceId;
 
         if (invoiceId) {
           try {
-            await updateInvoice(invoiceId, {
+            const invoicesCollection = appwriteConfig.collections.invoices;
+            await db.updateDocument(appwriteConfig.databaseId, invoicesCollection, invoiceId, {
               status: 'overdue',
             });
           } catch (err) {
@@ -117,112 +192,45 @@ export async function POST(request: NextRequest) {
         break;
       }
 
-      // ─── Subscription Lifecycle Events ─────────────────────
-      case 'customer.subscription.created': {
-        const subscription = event.data.object as Stripe.Subscription;
-        const userId = subscription.metadata?.userId;
-        const planId = subscription.metadata?.planId as PlanId | undefined;
-
-        if (userId && planId) {
+      case 'payment_method.attached': {
+        const paymentMethod = event.data.object as Stripe.PaymentMethod;
+        if (paymentMethod.customer && typeof paymentMethod.customer === 'string') {
           try {
-            const statusMap: Record<string, string> = {
-              active: 'active',
-              canceled: 'canceled',
-              past_due: 'past_due',
-              trialing: 'trialing',
-              unpaid: 'past_due',
-              incomplete_expired: 'canceled',
-              incomplete: '',
-              paused: 'canceled',
-            };
-            const mappedStatus = (statusMap[subscription.status] || '') as '' | 'active' | 'canceled' | 'past_due' | 'trialing';
-
-            await updateUser(userId, {
-              plan: planId,
-              stripeSubscriptionId: subscription.id,
-              subscriptionStatus: mappedStatus,
-            });
-          } catch (err) {
-            console.error(`Failed to process subscription creation for user ${userId}:`, err);
-          }
-        }
-        break;
-      }
-
-      case 'customer.subscription.updated': {
-        const subscription = event.data.object as Stripe.Subscription;
-        const userId = subscription.metadata?.userId;
-
-        if (userId) {
-          try {
-            const statusMap: Record<string, '' | 'active' | 'canceled' | 'past_due' | 'trialing'> = {
-              active: 'active',
-              canceled: 'canceled',
-              past_due: 'past_due',
-              trialing: 'trialing',
-              unpaid: 'past_due',
-              incomplete_expired: 'canceled',
-              incomplete: '',
-              paused: 'canceled',
-            };
-
-            const mappedStatus = statusMap[subscription.status] || '';
-
-            await updateUser(userId, {
-              subscriptionStatus: mappedStatus,
-            });
-
-            // If plan changed via upgrade/downgrade, update the plan
-            const newPlanId = subscription.items.data[0]?.price?.id;
-            if (newPlanId) {
-              // Find plan by Stripe price ID
-              const planDef = PLANS.find(p => p.stripePriceId === newPlanId);
-              if (planDef) {
-                await updateUser(userId, { plan: planDef.id });
-              }
+            const stripe = getStripe();
+            const customer = await stripe.customers.retrieve(paymentMethod.customer);
+            if (!customer.deleted && customer.metadata?.userId) {
+              await db.updateDocument(appwriteConfig.databaseId, usersCollection, customer.metadata.userId, {
+                stripeDefaultPaymentMethodId: paymentMethod.id,
+              });
             }
           } catch (err) {
-            console.error(`Failed to process subscription update for user ${userId}:`, err);
+            console.error('Failed to update default payment method:', err);
           }
         }
         break;
       }
 
-      case 'customer.subscription.deleted': {
-        const subscription = event.data.object as Stripe.Subscription;
-        const userId = subscription.metadata?.userId;
-
-        if (userId) {
+      case 'setup_intent.succeeded': {
+        const setupIntent = event.data.object as Stripe.SetupIntent;
+        if (setupIntent.metadata?.userId && setupIntent.payment_method) {
+          const pmId = typeof setupIntent.payment_method === 'string'
+            ? setupIntent.payment_method
+            : setupIntent.payment_method.id;
           try {
-            await updateUser(userId, {
-              plan: 'free',
-              stripeSubscriptionId: '',
-              subscriptionStatus: '',
-              currentPeriodEnd: '',
+            await db.updateDocument(appwriteConfig.databaseId, usersCollection, setupIntent.metadata.userId, {
+              stripeDefaultPaymentMethodId: pmId,
             });
           } catch (err) {
-            console.error(`Failed to process subscription cancellation for user ${userId}:`, err);
+            console.error('Failed to save default payment method from setup intent:', err);
           }
         }
-        break;
-      }
-
-      case 'invoice.paid': {
-        // Subscription invoice paid — the subscription.created/updated events handle status
-        break;
-      }
-
-      case 'invoice.payment_failed': {
-        // Subscription payment failed — the subscription.updated event handles status
         break;
       }
 
       default:
-        // Unhandled event type — acknowledge silently
         break;
     }
 
-    // 5. Always return 200 to acknowledge receipt
     return NextResponse.json({ received: true });
   } catch (err) {
     console.error('Webhook error:', err);

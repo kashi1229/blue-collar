@@ -1,6 +1,10 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/api-auth';
 import { generateQuote, isOpenCodeConfigured } from '@/lib/ai';
+import { getAdminDatabases, isServerAppwriteConfigured } from '@/lib/server-appwrite';
+import { appwriteConfig } from '@/lib/appwrite';
+import { getUsage } from '@/lib/usage-enforcement';
 
 export async function POST(request: NextRequest) {
   try {
@@ -8,7 +12,7 @@ export async function POST(request: NextRequest) {
     const { user, error } = await verifyAuth(request);
     if (error || !user) return error!;
 
-    // 2. Check OpenCode Zen config
+    // 2. Check configs
     if (!isOpenCodeConfigured()) {
       return NextResponse.json(
         { error: 'AI features are not configured. Add OPENCODE_API_KEY to .env.local.' },
@@ -16,7 +20,35 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 3. Parse and validate request body
+    if (!isServerAppwriteConfigured()) {
+      return NextResponse.json(
+        { error: 'Server Appwrite not configured' },
+        { status: 503 }
+      );
+    }
+
+    // 3. Fetch user plan info for usage enforcement
+    const db = getAdminDatabases();
+    const userDoc = await db.getDocument(
+      appwriteConfig.databaseId,
+      appwriteConfig.collections.users,
+      user.$id
+    ) as any;
+    const planId = (userDoc?.plan as string) || 'free';
+    const usage = await getUsage(
+      user.$id, 'quotes',
+      planId as any,
+      userDoc?.currentPeriodEnd as string | undefined | null,
+      userDoc?.billingInterval as string | undefined | null
+    );
+    if (!usage.allowed) {
+      return NextResponse.json(
+        { error: `Monthly quote limit reached (${usage.used}/${usage.limit})`, data: { usage } },
+        { status: 429 }
+      );
+    }
+
+    // 4. Parse and validate request body
     const body = await request.json();
     const { transcription } = body;
 
@@ -41,12 +73,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 4. Generate quote with AI
+    // 5. Generate quote with AI
     console.log('[Quote API] Transcription received:', transcription.slice(0, 200));
     const result = await generateQuote(transcription.trim());
     console.log('[Quote API] AI response:', JSON.stringify(result, null, 2).slice(0, 500));
 
-    // 5. Validate AI response structure
+    // 6. Validate AI response structure
     if (!result.title || !Array.isArray(result.items)) {
       console.error('Invalid AI quote response structure:', result);
       return NextResponse.json(
@@ -55,7 +87,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 6. Handle empty items — AI couldn't determine scope
+    // 7. Handle empty items — AI couldn't determine scope
     if (result.items.length === 0) {
       return NextResponse.json(
         {
@@ -67,7 +99,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 7. Sanitize and validate line items
+    // 8. Sanitize and validate line items
     const sanitizedItems = result.items.map((item) => ({
       description: String(item.description || '').slice(0, 500),
       quantity: Math.max(1, Math.round(Number(item.quantity) || 1)),

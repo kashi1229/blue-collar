@@ -3,6 +3,7 @@ import type { User } from '@/types';
 // ─── Plan IDs ─────────────────────────────────────────────
 
 export type PlanId = User['plan'];
+export type BillingInterval = 'month' | 'year';
 
 // ─── Plan Definitions ─────────────────────────────────────
 
@@ -14,12 +15,13 @@ export interface PlanFeature {
 export interface PlanDefinition {
   readonly id: PlanId;
   readonly name: string;
-  readonly price: number;
-  readonly interval: 'month' | 'year';
+  readonly monthlyPrice: number;
+  readonly annualPrice: number;
   readonly description: string;
   readonly features: PlanFeature[];
   readonly limits: PlanLimits;
   readonly stripePriceId?: string;
+  readonly stripePriceIdAnnual?: string;
   readonly highlighted?: boolean;
 }
 
@@ -78,10 +80,11 @@ export const PLANS: PlanDefinition[] = [
   {
     id: 'free',
     name: 'Free',
-    price: 0,
-    interval: 'month',
+    monthlyPrice: 0,
+    annualPrice: 0,
     description: 'Try Blue-Collar AI with limited features',
-    stripePriceId: process.env.NEXT_PUBLIC_STRIPE_PRICE_FREE || '',
+    stripePriceId: '',
+    stripePriceIdAnnual: '',
     features: [
       { label: 'Voice Estimator (5 jobs/mo)', included: true },
       { label: 'Invoice & Payments (3/mo)', included: true },
@@ -96,10 +99,11 @@ export const PLANS: PlanDefinition[] = [
   {
     id: 'starter',
     name: 'Starter',
-    price: 49,
-    interval: 'month',
+    monthlyPrice: 49,
+    annualPrice: 499,
     description: 'For solo electricians getting started',
     stripePriceId: process.env.NEXT_PUBLIC_STRIPE_PRICE_STARTER || '',
+    stripePriceIdAnnual: process.env.NEXT_PUBLIC_STRIPE_PRICE_STARTER_ANNUAL || '',
     features: [
       { label: 'Voice Estimator (50 jobs/mo)', included: true },
       { label: 'Invoice & Payments (30/mo)', included: true },
@@ -114,10 +118,11 @@ export const PLANS: PlanDefinition[] = [
   {
     id: 'pro',
     name: 'Pro',
-    price: 99,
-    interval: 'month',
+    monthlyPrice: 99,
+    annualPrice: 999,
     description: 'For growing electrical businesses',
     stripePriceId: process.env.NEXT_PUBLIC_STRIPE_PRICE_PRO || '',
+    stripePriceIdAnnual: process.env.NEXT_PUBLIC_STRIPE_PRICE_PRO_ANNUAL || '',
     highlighted: true,
     features: [
       { label: 'Voice Estimator (unlimited)', included: true },
@@ -134,10 +139,11 @@ export const PLANS: PlanDefinition[] = [
   {
     id: 'business',
     name: 'Business',
-    price: 199,
-    interval: 'month',
+    monthlyPrice: 199,
+    annualPrice: 1999,
     description: 'For teams and contractors',
     stripePriceId: process.env.NEXT_PUBLIC_STRIPE_PRICE_BUSINESS || '',
+    stripePriceIdAnnual: process.env.NEXT_PUBLIC_STRIPE_PRICE_BUSINESS_ANNUAL || '',
     features: [
       { label: 'Everything in Pro', included: true },
       { label: 'Client Texting AI (unlimited)', included: true },
@@ -156,12 +162,19 @@ export function getPlanById(planId: PlanId): PlanDefinition {
   return PLANS.find(p => p.id === planId) || PLANS[0];
 }
 
-export function getPlanPrice(planId: PlanId): number {
-  return getPlanById(planId).price;
+export function getPlanPrice(planId: PlanId, interval: BillingInterval = 'month'): number {
+  const plan = getPlanById(planId);
+  return interval === 'year' ? plan.annualPrice : plan.monthlyPrice;
 }
 
 export function getPlanLimits(planId: PlanId): PlanLimits {
   return getPlanById(planId).limits;
+}
+
+export function getStripePriceId(planId: PlanId, interval: BillingInterval = 'month'): string | undefined {
+  const plan = getPlanById(planId);
+  if (planId === 'free') return undefined;
+  return interval === 'year' ? plan.stripePriceIdAnnual : plan.stripePriceId;
 }
 
 export function isFeatureIncluded(planId: PlanId, feature: string): boolean {

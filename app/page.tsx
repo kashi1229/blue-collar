@@ -340,7 +340,7 @@ function HowItWorks() {
 const plans = [
   {
     name: 'Free',
-    price: 0,
+    monthlyPrice: 0,
     description: 'Try Blue-Collar AI with limited features',
     features: [
       'Voice Estimator (5 jobs/mo)',
@@ -352,7 +352,7 @@ const plans = [
   },
   {
     name: 'Starter',
-    price: 49,
+    monthlyPrice: 49,
     description: 'For solo electricians getting started',
     features: [
       'Everything in Free',
@@ -366,7 +366,7 @@ const plans = [
   },
   {
     name: 'Pro',
-    price: 99,
+    monthlyPrice: 99,
     description: 'For growing electrical businesses',
     features: [
       'Everything in Starter',
@@ -381,7 +381,7 @@ const plans = [
   },
   {
     name: 'Business',
-    price: 199,
+    monthlyPrice: 199,
     description: 'For teams and contractors',
     features: [
       'Everything in Pro',
@@ -433,9 +433,9 @@ function Pricing() {
                   <p className="text-sm text-neutral-500 mt-1">{plan.description}</p>
                   <div className="mt-4 flex items-baseline gap-1">
                     <span className="text-4xl font-bold text-neutral-900 dark:text-white">
-                      {plan.price === 0 ? 'Free' : `$${plan.price}`}
+                      {plan.monthlyPrice === 0 ? 'Free' : `$${plan.monthlyPrice}`}
                     </span>
-                    {plan.price > 0 && <span className="text-neutral-500">/mo</span>}
+                    {plan.monthlyPrice > 0 && <span className="text-neutral-500">/mo</span>}
                   </div>
                 </div>
 

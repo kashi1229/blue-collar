@@ -1,6 +1,10 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/api-auth';
 import { lookupParts, isOpenCodeConfigured } from '@/lib/ai';
+import { getAdminDatabases, isServerAppwriteConfigured } from '@/lib/server-appwrite';
+import { appwriteConfig } from '@/lib/appwrite';
+import { getUsage } from '@/lib/usage-enforcement';
 
 export async function POST(request: NextRequest) {
   try {
@@ -8,7 +12,7 @@ export async function POST(request: NextRequest) {
     const { user, error } = await verifyAuth(request);
     if (error || !user) return error!;
 
-    // 2. Check OpenCode Zen config
+    // 2. Check configs
     if (!isOpenCodeConfigured()) {
       return NextResponse.json(
         { error: 'AI features are not configured. Add OPENCODE_API_KEY to .env.local.' },
@@ -16,7 +20,35 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 3. Parse and validate request body
+    if (!isServerAppwriteConfigured()) {
+      return NextResponse.json(
+        { error: 'Server Appwrite not configured' },
+        { status: 503 }
+      );
+    }
+
+    // 3. Fetch user plan info for usage enforcement
+    const db = getAdminDatabases();
+    const userDoc = await db.getDocument(
+      appwriteConfig.databaseId,
+      appwriteConfig.collections.users,
+      user.$id
+    ) as any;
+    const planId = (userDoc?.plan as string) || 'free';
+    const usage = await getUsage(
+      user.$id, 'parts',
+      planId as any,
+      userDoc?.currentPeriodEnd as string | undefined | null,
+      userDoc?.billingInterval as string | undefined | null
+    );
+    if (!usage.allowed) {
+      return NextResponse.json(
+        { error: `Monthly part search limit reached (${usage.used}/${usage.limit})`, data: { usage } },
+        { status: 429 }
+      );
+    }
+
+    // 4. Parse and validate request body
     const body = await request.json();
     const { description } = body;
 

@@ -47,6 +47,11 @@ export async function getCurrentUser(): Promise<User | null> {
       stripeSubscriptionId: resolveField(dbData?.stripeSubscriptionId as string | undefined, prefs.stripeSubscriptionId, ''),
       subscriptionStatus: resolveField(dbData?.subscriptionStatus as string | undefined, prefs.subscriptionStatus, '') as User['subscriptionStatus'],
       currentPeriodEnd: resolveField(dbData?.currentPeriodEnd as string | undefined, prefs.currentPeriodEnd, ''),
+      billingInterval: resolveField(dbData?.billingInterval as string | undefined, prefs.billingInterval, 'month') as 'month' | 'year',
+      billingEmail: resolveField(dbData?.billingEmail as string | undefined, prefs.billingEmail, ''),
+      billingAddress: resolveField(dbData?.billingAddress as string | undefined, prefs.billingAddress, ''),
+      taxId: resolveField(dbData?.taxId as string | undefined, prefs.taxId, ''),
+      stripeDefaultPaymentMethodId: resolveField(dbData?.stripeDefaultPaymentMethodId as string | undefined, prefs.stripeDefaultPaymentMethodId, ''),
       avatarUrl: resolveField(dbData?.avatarUrl as string | undefined, prefs.avatarUrl, ''),
       createdAt: session.$createdAt,
     };
@@ -78,6 +83,7 @@ const DB_USER_ATTRIBUTES = [
   'email', 'name', 'businessName', 'trade', 'serviceArea',
   'phone', 'plan', 'avatarUrl', 'createdAt',
   'stripeCustomerId', 'stripeSubscriptionId', 'subscriptionStatus', 'currentPeriodEnd',
+  'billingInterval', 'billingEmail', 'billingAddress', 'taxId', 'stripeDefaultPaymentMethodId',
 ] as const;
 
 function pickDbAttrs(source: Record<string, unknown>): Record<string, string> {
@@ -104,7 +110,7 @@ function pickDbAttrs(source: Record<string, unknown>): Record<string, string> {
  * @throws Error if Auth prefs update fails OR DB sync fails (after create fallback)
  */
 export async function updateUserPrefs(
-  prefs: Partial<Pick<User, 'businessName' | 'trade' | 'serviceArea' | 'phone' | 'plan' | 'avatarUrl' | 'stripeCustomerId' | 'stripeSubscriptionId' | 'subscriptionStatus' | 'currentPeriodEnd'>>
+  prefs: Partial<Pick<User, 'businessName' | 'trade' | 'serviceArea' | 'phone' | 'plan' | 'avatarUrl' | 'stripeCustomerId' | 'stripeSubscriptionId' | 'subscriptionStatus' | 'currentPeriodEnd' | 'billingInterval' | 'billingEmail' | 'billingAddress' | 'taxId' | 'stripeDefaultPaymentMethodId'>>
 ): Promise<void> {
   const account = getAppwriteAccount();
   const current = await account.get();

@@ -37,9 +37,9 @@ export function PlanGate({ requiredPlan, feature, children }: PlanGateProps) {
         {feature} requires {requiredPlanDef.name} plan
       </h3>
       <p className="text-sm text-neutral-500 mb-4 max-w-md">
-        Upgrade to the {requiredPlanDef.name} plan (${requiredPlanDef.price}/mo) to access {feature} and other premium features.
+        Upgrade to the {requiredPlanDef.name} plan (${requiredPlanDef.monthlyPrice}/mo) to access {feature} and other premium features.
       </p>
-      <Link href="/settings?tab=billing">
+      <Link href="/billing">
         <Button>
           Upgrade to {requiredPlanDef.name} <ArrowUpRight className="h-4 w-4 ml-1" />
         </Button>
@@ -69,7 +69,7 @@ export function FeatureLimitBanner({ feature, remaining, unlimited }: FeatureLim
             Upgrade your plan for more {feature.toLowerCase()}.
           </p>
         </div>
-        <Link href="/settings?tab=billing">
+        <Link href="/billing">
           <Button variant="secondary" size="sm">
             Upgrade
           </Button>

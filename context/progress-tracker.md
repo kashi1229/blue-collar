@@ -654,3 +654,66 @@ Update this file after every meaningful implementation change.
     - Subscription status badges (Active, Past Due, Canceled) in settings
     - Double-submit protection on all billing actions
   - **Verification:** Build clean (28 pages), lint 0 errors, TypeScript passes.
+
+## Phase 28: Full Production Billing Rewrite (8-Phase Implementation)
+
+### Goal
+Replace the entire billing system with production-grade subscription lifecycle spanning foundation types, server APIs, usage enforcement, billing dashboard, navigation, and plan gating.
+
+### Completed Work
+
+**Phase 1 — Foundation:**
+- Updated `types/index.ts` — added `billingInterval`, `billingEmail`, `billingAddress`, `taxId`, `stripeDefaultPaymentMethodId` to `User` type.
+- Updated `lib/plans.ts` — split `price` into `monthlyPrice`/`annualPrice`, added `stripePriceIdAnnual`, `interval` field, new helpers (`getStripePriceId`, `getPlanPrice` with interval support).
+- Updated `lib/auth.ts` / `hooks/use-auth.ts` — resolved new billing fields with DB→Auth→default fallback.
+- Fixed all `plan.price` → `plan.monthlyPrice` references across 4 files.
+
+**Phase 2 — Server APIs:**
+- Created `lib/server-appwrite.ts` — admin Appwrite client using `node-appwrite` with API key for server-side DB access.
+- Rewrote `app/api/stripe/webhook/route.ts` — full lifecycle: checkout, subscription updated/deleted, payment method attached, setup intent succeeded.
+- Rewrote `app/api/stripe/subscription/route.ts` — supports `billingInterval` (month/year), all actions (upgrade/downgrade/cancel/portal/reactivate).
+- Created `app/api/stripe/sync-invoices/route.ts` — fetches Stripe invoice history.
+- Created `app/api/stripe/setup-intent/route.ts` — creates SetupIntent for card updates.
+- Created `app/api/stripe/detach-payment-method/route.ts` — removes a payment method.
+- Created `app/api/stripe/update-billing-info/route.ts` — updates billing address/email/taxId on both Stripe and Appwrite.
+
+**Phase 3 — Usage Enforcement:**
+- Created `lib/usage-enforcement.ts` — `getUsage()` + `getBillingPeriodStart()` for per-plan usage tracking.
+- Added usage checks to all 4 AI endpoints (`code-lookup`, `message`, `parts`, `quote`) with 429 responses.
+
+**Phase 4 — Billing Dashboard:**
+- Created `app/(dashboard)/billing/page.tsx` — full billing UI with:
+  - Current plan card with usage meters (6 features)
+  - Plan comparison grid (upgrade/downgrade actions)
+  - Billing history from Stripe invoices
+  - Subscription management (cancel/reactivate/downgrade modals)
+  - Stripe Customer Portal integration
+  - Annual billing toggle support
+
+**Phase 5 — Navigation Integration:**
+- Added `CreditCard` icon + `/billing` link to sidebar and bottom nav in `app/(dashboard)/layout.tsx`.
+- Simplified `components/settings/billing-tab.tsx` — now redirects to `/billing` with a summary card.
+
+**Phase 6 — Plan Gating:**
+- Updated `components/ui/plan-gate.tsx` — links now point to `/billing` instead of old `/settings?tab=billing`.
+
+**Phase 7 — Polish:**
+- Fixed lint issues across all new/modified files (`as any` → eslint-disable where necessary, unused imports removed, useCallback restructured).
+
+### Key Decisions
+- Server-side Appwrite writes use `node-appwrite` with `APPWRITE_API_KEY` (admin API key env var).
+- `@stripe/react-stripe-js` not installed yet; Stripe Customer Portal handles card management for now.
+- Webhook uses `as any` casts for Stripe event data objects (snake_case runtime vs camelCase types).
+- Stripe SDK v22.2.0 — `retrieveUpcoming` not available, sync omits upcoming invoice preview.
+
+### Known Gaps
+- `npm install @stripe/react-stripe-js` needed for inline card form (post-MVP).
+- Annual Stripe price env vars (`NEXT_PUBLIC_STRIPE_PRICE_STARTER_ANNUAL`, `PRO_ANNUAL`, `BUSINESS_ANNUAL`) need to be set.
+- `APPWRITE_API_KEY` env var needs to be set for server-side Appwrite operations.
+- Stripe webhook endpoint in Stripe Dashboard needs to point to `{base_url}/api/stripe/webhook`.
+- Stripe events to enable: `checkout.session.completed`, `checkout.session.expired`, `customer.subscription.updated`, `customer.subscription.deleted`, `payment_method.attached`, `setup_intent.succeeded`, `payment_intent.payment_failed`.
+
+### Verification
+- `npm run build` — clean (19 static + 15 dynamic routes)
+- `npm run lint` — 0 errors in application code (only pre-existing warnings in opencode system plugins)
+

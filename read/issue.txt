@@ -1,1 +1,19 @@
-api/stripe/subscription:1  Failed to load resource: the server responded with a status of 401 (Unauthorized)
+Quote generation error: TypeError: Cannot read properties of undefined (reading 'users')
+    at POST (app\api\ai\quote\route.ts:34:34)
+  32 |     const userDoc = await db.getDocument(
+  33 |       appwriteConfig.databaseId,
+> 34 |       appwriteConfig.collections.users,
+     |                                  ^
+  35 |       user.$id
+  36 |     ) as any;
+  37 |     const planId = (userDoc?.plan as string) || 'free';
+ POST /api/ai/quote 500 in 3.0s (next.js: 599ms, application-code: 2.4s)
+[browser] Quote generation error: Error: Cannot read properties of undefined (reading 'users')
+    at handleGenerateQuote (app/(dashboard)/estimator/page.tsx:144:15)
+  142 |           return;
+  143 |         }
+> 144 |         throw new Error(data.error || 'Failed to generate quote');
+      |               ^
+  145 |       }
+  146 |
+  147 |       if (data.data?.items) { (app/(dashboard)
