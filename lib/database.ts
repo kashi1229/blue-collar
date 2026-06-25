@@ -44,6 +44,36 @@ export async function updateUser(userId: string, data: Partial<User>) {
   );
 }
 
+/**
+ * Count documents in a collection for a user, optionally filtered by date range.
+ * Uses listDocuments with limit=0 to get only the total count.
+ */
+export async function countUserDocuments(
+  collectionKey: keyof typeof appwriteConfig.collections,
+  userId: string,
+  dateField?: string,
+  startDate?: string,
+  endDate?: string
+): Promise<number> {
+  const collectionId = appwriteConfig.collections[collectionKey];
+  if (!collectionId) return 0;
+
+  const queries = [Query.equal('userId', userId), Query.limit(1)];
+  if (dateField && startDate) {
+    queries.push(Query.greaterThanEqual(dateField, startDate));
+  }
+  if (dateField && endDate) {
+    queries.push(Query.lessThanEqual(dateField, endDate));
+  }
+
+  const result = await databases().listDocuments(
+    appwriteConfig.databaseId,
+    collectionId,
+    queries
+  );
+  return result.total;
+}
+
 // ─── Jobs ────────────────────────────────────────────────
 
 export async function createJob(data: Omit<Job, '$id'>) {

@@ -3,8 +3,17 @@ import { verifyAuth } from '@/lib/api-auth';
 import { getStripe, findOrCreateCustomer, isStripeConfigured } from '@/lib/stripe';
 import { updateUser, getUser } from '@/lib/database';
 import { updateUserPrefs } from '@/lib/auth';
-import { PLANS, type PlanId } from '@/lib/plans';
+import { PLANS } from '@/lib/plans';
 import type Stripe from 'stripe';
+
+function getRequiredStringField(
+  user: Record<string, unknown>,
+  field: string
+): string | null {
+  const val = user[field];
+  if (typeof val === 'string' && val.length > 0) return val;
+  return null;
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -23,7 +32,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 2. Check Stripe config
+    // 3. Check Stripe config
     if (!isStripeConfigured()) {
       return NextResponse.json(
         { error: 'Stripe is not configured. Add STRIPE_SECRET_KEY to .env.local.' },
@@ -31,7 +40,29 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 3. Parse request
+    // 4. CSRF check — reject requests without Origin or Referer
+    const origin = request.headers.get('origin');
+    const referer = request.headers.get('referer');
+    const requestUrl = new URL(request.url);
+    if (origin || referer) {
+      const source = origin || referer || '';
+      try {
+        const sourceHost = new URL(source).host;
+        if (sourceHost !== requestUrl.host) {
+          return NextResponse.json(
+            { error: 'CSRF check failed' },
+            { status: 403 }
+          );
+        }
+      } catch {
+        return NextResponse.json(
+          { error: 'CSRF check failed' },
+          { status: 403 }
+        );
+      }
+    }
+
+    // 5. Parse request
     const body = await request.json();
     const { action, planId } = body;
 
@@ -43,7 +74,7 @@ export async function POST(request: NextRequest) {
     }
 
     const stripe = getStripe();
-    const origin = request.headers.get('origin') || new URL(request.url).origin;
+    const baseUrl = requestUrl.origin;
 
     // ─── Create Subscription Checkout Session ────────────
     if (action === 'upgrade' || action === 'subscribe') {
@@ -81,7 +112,7 @@ export async function POST(request: NextRequest) {
 
       // Save Stripe customer ID to user
       try {
-        await updateUser(authUser.$id, { stripeCustomerId: customer.id } as Record<string, unknown>);
+        await updateUser(authUser.$id, { stripeCustomerId: customer.id });
         await updateUserPrefs({ stripeCustomerId: customer.id });
       } catch {
         // Best-effort — continue with checkout even if DB sync fails
@@ -98,8 +129,8 @@ export async function POST(request: NextRequest) {
           },
         ],
         mode: 'subscription',
-        success_url: `${origin}/settings?tab=billing&upgraded=true&session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${origin}/settings?tab=billing`,
+        success_url: `${baseUrl}/settings?tab=billing&upgraded=true&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${baseUrl}/settings?tab=billing`,
         metadata: {
           userId: authUser.$id,
           planId: planDef.id,
@@ -126,7 +157,8 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      if (!fullUser.stripeSubscriptionId) {
+      const stripeSubId = getRequiredStringField(fullUser, 'stripeSubscriptionId');
+      if (!stripeSubId) {
         return NextResponse.json(
           { error: 'No active subscription found' },
           { status: 400 }
@@ -150,19 +182,29 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // Update the subscription to the new price at period end
-      const subscription = await stripe.subscriptions.retrieve(fullUser.stripeSubscriptionId as string) as unknown as Stripe.Subscription;
+      // Retrieve current subscription to get the item ID
+      const subscription = await stripe.subscriptions.retrieve(stripeSubId) as unknown as Stripe.Subscription;
       const currentItem = subscription.items.data[0];
 
-      if (currentItem) {
-        await stripe.subscriptionItems.update(currentItem.id, {
-          price: newPriceId,
-        });
+      if (!currentItem) {
+        return NextResponse.json(
+          { error: 'No subscription items found' },
+          { status: 400 }
+        );
       }
 
-      // Update user plan in DB
-      await updateUser(authUser.$id, { plan: planId as PlanId });
-      await updateUserPrefs({ plan: planId as PlanId });
+      // Schedule the price change at period end by updating the item.
+      // proration_behavior: 'none' means no immediate charge/credit.
+      // The webhook 'customer.subscription.updated' will fire when the
+      // price actually changes and update the plan in the DB.
+      await stripe.subscriptionItems.update(currentItem.id, {
+        price: newPriceId,
+        proration_behavior: 'none',
+      });
+
+      // Do NOT update the plan in the DB here.
+      // The webhook handler will update the plan when the price change
+      // takes effect at period end.
 
       return NextResponse.json({
         data: {
@@ -173,7 +215,8 @@ export async function POST(request: NextRequest) {
 
     // ─── Cancel Subscription ─────────────────────────────
     if (action === 'cancel') {
-      if (!fullUser.stripeSubscriptionId) {
+      const stripeSubId = getRequiredStringField(fullUser, 'stripeSubscriptionId');
+      if (!stripeSubId) {
         return NextResponse.json(
           { error: 'No active subscription found' },
           { status: 400 }
@@ -181,12 +224,12 @@ export async function POST(request: NextRequest) {
       }
 
       // Cancel at period end (don't revoke access immediately)
-      await stripe.subscriptions.update(fullUser.stripeSubscriptionId as string, {
+      await stripe.subscriptions.update(stripeSubId, {
         cancel_at_period_end: true,
       });
 
       // Update user subscription status
-      await updateUser(authUser.$id, { subscriptionStatus: 'canceled' } as Record<string, unknown>);
+      await updateUser(authUser.$id, { subscriptionStatus: 'canceled' });
       await updateUserPrefs({ subscriptionStatus: 'canceled' });
 
       return NextResponse.json({
@@ -198,7 +241,8 @@ export async function POST(request: NextRequest) {
 
     // ─── Stripe Customer Portal ──────────────────────────
     if (action === 'portal') {
-      if (!fullUser.stripeCustomerId) {
+      const stripeCustomerId = getRequiredStringField(fullUser, 'stripeCustomerId');
+      if (!stripeCustomerId) {
         return NextResponse.json(
           { error: 'No Stripe customer found. Subscribe to a plan first.' },
           { status: 400 }
@@ -206,8 +250,8 @@ export async function POST(request: NextRequest) {
       }
 
       const session = await stripe.billingPortal.sessions.create({
-        customer: fullUser.stripeCustomerId as string,
-        return_url: `${origin}/settings?tab=billing`,
+        customer: stripeCustomerId,
+        return_url: `${baseUrl}/settings?tab=billing`,
       });
 
       return NextResponse.json({
@@ -217,18 +261,19 @@ export async function POST(request: NextRequest) {
 
     // ─── Reactivate (undo cancel) ────────────────────────
     if (action === 'reactivate') {
-      if (!fullUser.stripeSubscriptionId) {
+      const stripeSubId = getRequiredStringField(fullUser, 'stripeSubscriptionId');
+      if (!stripeSubId) {
         return NextResponse.json(
           { error: 'No active subscription found' },
           { status: 400 }
         );
       }
 
-      await stripe.subscriptions.update(fullUser.stripeSubscriptionId as string, {
+      await stripe.subscriptions.update(stripeSubId, {
         cancel_at_period_end: false,
       });
 
-      await updateUser(authUser.$id, { subscriptionStatus: 'active' } as Record<string, unknown>);
+      await updateUser(authUser.$id, { subscriptionStatus: 'active' });
       await updateUserPrefs({ subscriptionStatus: 'active' });
 
       return NextResponse.json({

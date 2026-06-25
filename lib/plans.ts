@@ -19,7 +19,7 @@ export interface PlanDefinition {
   readonly description: string;
   readonly features: PlanFeature[];
   readonly limits: PlanLimits;
-  readonly stripePriceId: string;
+  readonly stripePriceId?: string;
   readonly highlighted?: boolean;
 }
 

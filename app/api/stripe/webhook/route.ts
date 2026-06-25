@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { constructWebhookEvent, isStripeConfigured } from '@/lib/stripe';
-import { updateUser } from '@/lib/database';
+import { getStripe, constructWebhookEvent, isStripeConfigured } from '@/lib/stripe';
+import { updateUser, updateInvoice } from '@/lib/database';
+import { PLANS, type PlanId } from '@/lib/plans';
 import type Stripe from 'stripe';
 
 export async function POST(request: NextRequest) {
@@ -45,22 +46,21 @@ export async function POST(request: NextRequest) {
         // Handle subscription checkout completion
         if (session.mode === 'subscription' && session.subscription) {
           const userId = session.metadata?.userId;
-          const planId = session.metadata?.planId;
+          const planId = session.metadata?.planId as PlanId | undefined;
 
             if (userId && planId) {
               try {
-                const stripe = (await import('@/lib/stripe')).getStripe();
+                const stripe = getStripe();
                 const subscription = await stripe.subscriptions.retrieve(
                   session.subscription as string
                 ) as unknown as Stripe.Subscription;
 
                 await updateUser(userId, {
-                  plan: planId as string,
+                  plan: planId,
                   stripeSubscriptionId: subscription.id,
                   stripeCustomerId: session.customer as string,
                   subscriptionStatus: 'active',
-                } as Record<string, unknown>);
-                console.log(`User ${userId} subscribed to ${planId} plan via checkout`);
+                });
             } catch (err) {
               console.error(`Failed to process subscription checkout for user ${userId}:`, err);
             }
@@ -72,13 +72,11 @@ export async function POST(request: NextRequest) {
         const invoiceId = session.metadata?.invoiceId;
         if (invoiceId) {
           try {
-            const { updateInvoice } = await import('@/lib/database');
             await updateInvoice(invoiceId, {
               status: 'paid',
               paidAt: new Date().toISOString(),
               stripePaymentId: (session.payment_intent as string) || session.id,
             });
-            console.log(`Invoice ${invoiceId} marked as paid via webhook`);
           } catch (err) {
             console.error(`Failed to update invoice ${invoiceId}:`, err);
           }
@@ -92,12 +90,10 @@ export async function POST(request: NextRequest) {
 
         if (invoiceId) {
           try {
-            const { updateInvoice } = await import('@/lib/database');
             await updateInvoice(invoiceId, {
               status: 'draft',
               stripePaymentId: '',
             });
-            console.log(`Invoice ${invoiceId} reset to draft (checkout expired)`);
           } catch (err) {
             console.error(`Failed to reset invoice ${invoiceId}:`, err);
           }
@@ -111,11 +107,9 @@ export async function POST(request: NextRequest) {
 
         if (invoiceId) {
           try {
-            const { updateInvoice } = await import('@/lib/database');
             await updateInvoice(invoiceId, {
               status: 'overdue',
             });
-            console.log(`Invoice ${invoiceId} marked as overdue (payment failed)`);
           } catch (err) {
             console.error(`Failed to update invoice ${invoiceId}:`, err);
           }
@@ -127,16 +121,27 @@ export async function POST(request: NextRequest) {
       case 'customer.subscription.created': {
         const subscription = event.data.object as Stripe.Subscription;
         const userId = subscription.metadata?.userId;
-        const planId = subscription.metadata?.planId;
+        const planId = subscription.metadata?.planId as PlanId | undefined;
 
         if (userId && planId) {
           try {
+            const statusMap: Record<string, string> = {
+              active: 'active',
+              canceled: 'canceled',
+              past_due: 'past_due',
+              trialing: 'trialing',
+              unpaid: 'past_due',
+              incomplete_expired: 'canceled',
+              incomplete: '',
+              paused: 'canceled',
+            };
+            const mappedStatus = (statusMap[subscription.status] || '') as '' | 'active' | 'canceled' | 'past_due' | 'trialing';
+
             await updateUser(userId, {
-              plan: planId as string,
+              plan: planId,
               stripeSubscriptionId: subscription.id,
-              subscriptionStatus: subscription.status === 'active' ? 'active' : subscription.status,
-            } as Record<string, unknown>);
-            console.log(`Subscription created for user ${userId}: ${planId} (${subscription.status})`);
+              subscriptionStatus: mappedStatus,
+            });
           } catch (err) {
             console.error(`Failed to process subscription creation for user ${userId}:`, err);
           }
@@ -150,34 +155,32 @@ export async function POST(request: NextRequest) {
 
         if (userId) {
           try {
-            const statusMap: Record<string, string> = {
+            const statusMap: Record<string, '' | 'active' | 'canceled' | 'past_due' | 'trialing'> = {
               active: 'active',
               canceled: 'canceled',
               past_due: 'past_due',
               trialing: 'trialing',
               unpaid: 'past_due',
               incomplete_expired: 'canceled',
+              incomplete: '',
               paused: 'canceled',
             };
 
-            const mappedStatus = statusMap[subscription.status] || subscription.status;
+            const mappedStatus = statusMap[subscription.status] || '';
 
             await updateUser(userId, {
               subscriptionStatus: mappedStatus,
-            } as Record<string, unknown>);
+            });
 
             // If plan changed via upgrade/downgrade, update the plan
             const newPlanId = subscription.items.data[0]?.price?.id;
             if (newPlanId) {
               // Find plan by Stripe price ID
-              const { PLANS } = await import('@/lib/plans');
               const planDef = PLANS.find(p => p.stripePriceId === newPlanId);
               if (planDef) {
                 await updateUser(userId, { plan: planDef.id });
               }
             }
-
-            console.log(`Subscription updated for user ${userId}: status=${subscription.status}`);
           } catch (err) {
             console.error(`Failed to process subscription update for user ${userId}:`, err);
           }
@@ -197,7 +200,6 @@ export async function POST(request: NextRequest) {
               subscriptionStatus: '',
               currentPeriodEnd: '',
             });
-            console.log(`Subscription cancelled for user ${userId} — reverted to free plan`);
           } catch (err) {
             console.error(`Failed to process subscription cancellation for user ${userId}:`, err);
           }

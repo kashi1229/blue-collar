@@ -13,14 +13,14 @@ import { Modal } from '@/components/ui/modal';
 import { useAuth } from '@/hooks/use-auth';
 import { usePlan } from '@/hooks/use-plan';
 import { PLANS, getUpgradeTarget, getDowngradeTarget, getPlanById, type PlanId } from '@/lib/plans';
-import { authFetch } from '@/lib/auth-fetch';
+import { authFetch, isSessionExpiredError } from '@/lib/auth-fetch';
 import toast from 'react-hot-toast';
 
 export function BillingTab() {
   const router = useRouter();
   const { user, refreshUser } = useAuth();
   const { planId, plan, isSubscriptionActive } = usePlan();
-  const [isLoading, setIsLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [showDowngradeModal, setShowDowngradeModal] = useState(false);
   const [downgradeTarget, setDowngradeTarget] = useState<string | null>(null);
@@ -29,8 +29,7 @@ export function BillingTab() {
   const downgradeTargetPlan = getDowngradeTarget(planId);
 
   const handleAuthError = (error: unknown) => {
-    const message = error instanceof Error ? error.message : '';
-    if (message.includes('session') || message.includes('Session') || message.includes('sign in')) {
+    if (isSessionExpiredError(error)) {
       toast.error('Your session has expired. Please sign in again.');
       router.push('/sign-in');
       return true;
@@ -39,7 +38,7 @@ export function BillingTab() {
   };
 
   const handleUpgrade = async (targetPlanId: string) => {
-    setIsLoading(true);
+    setActionLoading('upgrade');
     try {
       const response = await authFetch('/api/stripe/subscription', {
         method: 'POST',
@@ -58,12 +57,12 @@ export function BillingTab() {
       const message = error instanceof Error ? error.message : 'Failed to start upgrade';
       toast.error(message);
     } finally {
-      setIsLoading(false);
+      setActionLoading(null);
     }
   };
 
   const handleDowngrade = async (targetPlanId: string) => {
-    setIsLoading(true);
+    setActionLoading('downgrade');
     try {
       const response = await authFetch('/api/stripe/subscription', {
         method: 'POST',
@@ -75,19 +74,19 @@ export function BillingTab() {
         throw new Error(result.error || 'Failed to process downgrade');
       }
       await refreshUser();
-      toast.success(`Downgraded to ${getPlanById(targetPlanId as PlanId).name} plan`);
+      toast.success(`Downgrade scheduled. Changes take effect at period end.`);
       setShowDowngradeModal(false);
     } catch (error) {
       if (handleAuthError(error)) return;
       const message = error instanceof Error ? error.message : 'Failed to downgrade';
       toast.error(message);
     } finally {
-      setIsLoading(false);
+      setActionLoading(null);
     }
   };
 
   const handleCancelSubscription = async () => {
-    setIsLoading(true);
+    setActionLoading('cancel');
     try {
       const response = await authFetch('/api/stripe/subscription', {
         method: 'POST',
@@ -106,12 +105,12 @@ export function BillingTab() {
       const message = error instanceof Error ? error.message : 'Failed to cancel subscription';
       toast.error(message);
     } finally {
-      setIsLoading(false);
+      setActionLoading(null);
     }
   };
 
   const handleOpenPortal = async () => {
-    setIsLoading(true);
+    setActionLoading('portal');
     try {
       const response = await authFetch('/api/stripe/subscription', {
         method: 'POST',
@@ -130,7 +129,7 @@ export function BillingTab() {
       const message = error instanceof Error ? error.message : 'Failed to open billing portal';
       toast.error(message);
     } finally {
-      setIsLoading(false);
+      setActionLoading(null);
     }
   };
 
@@ -177,7 +176,7 @@ export function BillingTab() {
             variant="secondary"
             size="sm"
             onClick={handleOpenPortal}
-            disabled={isLoading}
+            disabled={actionLoading !== null}
           >
             <CreditCard className="h-4 w-4 mr-1" /> Manage Payment Method
           </Button>
@@ -189,7 +188,7 @@ export function BillingTab() {
                 setDowngradeTarget(downgradeTargetPlan);
                 setShowDowngradeModal(true);
               }}
-              disabled={isLoading}
+              disabled={actionLoading !== null}
             >
               <ArrowDownRight className="h-4 w-4 mr-1" /> Downgrade Plan
             </Button>
@@ -199,7 +198,7 @@ export function BillingTab() {
             size="sm"
             className="text-error-500 hover:text-error-600 hover:bg-error-500/10"
             onClick={() => setShowCancelModal(true)}
-            disabled={isLoading}
+            disabled={actionLoading !== null}
           >
             Cancel Subscription
           </Button>
@@ -251,7 +250,7 @@ export function BillingTab() {
                       size="sm"
                       className="w-full"
                       onClick={() => handleUpgrade(p.id)}
-                      isLoading={isLoading}
+                      isLoading={actionLoading === 'upgrade'}
                     >
                       Upgrade <ArrowUpRight className="h-3.5 w-3.5 ml-1" />
                     </Button>
@@ -279,18 +278,6 @@ export function BillingTab() {
         </div>
       </div>
 
-      {/* Upgrade Modal */}
-      {upgradeTarget && (
-        <Modal
-          isOpen={false}
-          onClose={() => {}}
-          title="Upgrade Plan"
-          size="sm"
-        >
-          <div />
-        </Modal>
-      )}
-
       {/* Downgrade Confirmation Modal */}
       <Modal
         isOpen={showDowngradeModal}
@@ -310,7 +297,7 @@ export function BillingTab() {
             <Button
               variant="primary"
               onClick={() => downgradeTarget && handleDowngrade(downgradeTarget)}
-              isLoading={isLoading}
+              isLoading={actionLoading === 'downgrade'}
             >
               Confirm Downgrade
             </Button>
@@ -336,7 +323,7 @@ export function BillingTab() {
             <Button
               variant="destructive"
               onClick={handleCancelSubscription}
-              isLoading={isLoading}
+              isLoading={actionLoading === 'cancel'}
             >
               Cancel Subscription
             </Button>

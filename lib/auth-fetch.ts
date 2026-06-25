@@ -29,6 +29,16 @@ export function hasActiveSession(): boolean {
 }
 
 /**
+ * Check if an error indicates an expired or invalid session.
+ * Use this instead of fragile string matching on error messages.
+ */
+export function isSessionExpiredError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const msg = error.message.toLowerCase();
+  return msg.includes('sign in again') || msg.includes('session expired') || msg.includes('no active session');
+}
+
+/**
  * Authenticated fetch wrapper.
  * Automatically adds the Appwrite session token as a custom header.
  * Throws a descriptive error if no session is found.
