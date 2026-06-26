@@ -34,13 +34,14 @@ export default function SignUpPage() {
   const { register: registerUser, isAuthenticated, isLoading } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [justRegistered, setJustRegistered] = useState(false);
 
-  // Redirect to dashboard if already authenticated
+  // Redirect to dashboard if already authenticated (skip during onboarding redirect)
   useEffect(() => {
-    if (!isLoading && isAuthenticated) {
+    if (!isLoading && isAuthenticated && !justRegistered) {
       router.replace('/dashboard');
     }
-  }, [isAuthenticated, isLoading, router]);
+  }, [isAuthenticated, isLoading, justRegistered, router]);
 
   const {
     register,
@@ -70,11 +71,15 @@ export default function SignUpPage() {
   const onSubmit = async (data: SignUpFormData) => {
     if (isSubmitting) return;
     setIsSubmitting(true);
+    // Set guard BEFORE registerUser — refreshUser inside register() triggers the
+    // useEffect redirect, and this flag needs to be true before that render
+    setJustRegistered(true);
     try {
       await registerUser(data.email, data.password, data.name);
       toast.success("Account created! Let's set up your business.");
-      router.push('/sign-up/onboarding');
+      router.replace('/sign-up/onboarding');
     } catch (err: unknown) {
+      setJustRegistered(false);
       toast.error(err instanceof Error ? err.message : 'Failed to create account');
     } finally {
       setIsSubmitting(false);

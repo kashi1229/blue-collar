@@ -58,7 +58,7 @@ export default function OnboardingPage() {
         await refreshUser();
       }
       toast.success('Welcome to Blue-Collar AI!');
-      router.push('/sign-in');
+      router.push('/dashboard');
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Failed to save setup. Please try again.');
     } finally {

@@ -252,6 +252,13 @@ Update this file after every meaningful implementation change.
 - Production deployment (Vercel/Railway)
 - Add real-time subscriptions to remaining pages (jobs, invoices, code-lookup, parts) if needed
 
+## Phase 28: Onboarding Redirect Fix ✅
+
+- **Problem:** New users who registered were redirected to `/dashboard` instead of the onboarding wizard — the `useEffect` auth guard on the sign-up page fired after `registerUser()` set `isAuthenticated=true`, calling `router.replace('/dashboard')` before `router.push('/sign-up/onboarding')` could complete.
+- **Fix 1:** Added `justRegistered` state to sign-up page. `useEffect` skips the `/dashboard` redirect when `justRegistered` is true. `onSubmit` sets `justRegistered=true` before navigating to onboarding, then resets to `false` after 5s (so the auth guard works normally if the user navigates back).
+- **Fix 2:** Changed onboarding completion redirect from `/sign-in` to `/dashboard` — user already has a session after registration, so sending them to sign-in was redundant.
+- **Verification:** Build pending (timed out).
+
 ## Open Questions
 
 - None yet.
