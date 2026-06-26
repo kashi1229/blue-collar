@@ -21,32 +21,37 @@ export async function POST(request: NextRequest) {
     }
 
     if (!isServerAppwriteConfigured()) {
-      return NextResponse.json(
-        { error: 'Server Appwrite not configured' },
-        { status: 503 }
-      );
+      console.warn('[Code Lookup API] Server Appwrite not configured — usage enforcement disabled');
     }
 
-    // 3. Fetch user plan info for usage enforcement
-    const db = getAdminDatabases();
-    const userDoc = await db.getDocument(
-      appwriteConfig.databaseId,
-      appwriteConfig.collections.users,
-      user.$id
-    ) as any;
-    const planId = (userDoc?.plan as string) || 'free';
-    const trade = (userDoc?.trade as string) || 'electrician';
-    const usage = await getUsage(
-      user.$id, 'codeLookups',
-      planId as any,
-      userDoc?.currentPeriodEnd as string | undefined | null,
-      userDoc?.billingInterval as string | undefined | null
-    );
-    if (!usage.allowed) {
-      return NextResponse.json(
-        { error: `Monthly code lookup limit reached (${usage.used}/${usage.limit})`, data: { usage } },
-        { status: 429 }
-      );
+    // 3. Fetch user plan info for usage enforcement (graceful fallback if admin SDK unavailable)
+    let planId = 'free';
+    let trade = 'electrician';
+    if (isServerAppwriteConfigured()) {
+      try {
+        const db = getAdminDatabases();
+        const userDoc = await db.getDocument(
+          appwriteConfig.databaseId,
+          appwriteConfig.collections.users,
+          user.$id
+        ) as any;
+        planId = (userDoc?.plan as string) || 'free';
+        trade = (userDoc?.trade as string) || 'electrician';
+        const usage = await getUsage(
+          user.$id, 'codeLookups',
+          planId as any,
+          userDoc?.currentPeriodEnd as string | undefined | null,
+          userDoc?.billingInterval as string | undefined | null
+        );
+        if (!usage.allowed) {
+          return NextResponse.json(
+            { error: `Monthly code lookup limit reached (${usage.used}/${usage.limit})`, data: { usage } },
+            { status: 429 }
+          );
+        }
+      } catch (err) {
+        console.warn('[Code Lookup API] Failed to fetch user plan/trade, using defaults:', err);
+      }
     }
 
     // 4. Parse and validate request body
