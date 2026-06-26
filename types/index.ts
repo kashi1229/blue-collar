@@ -1,3 +1,5 @@
+export type UserRole = 'user' | 'super_admin';
+
 export interface User {
   readonly $id: string;
   readonly email: string;
@@ -7,6 +9,7 @@ export interface User {
   serviceArea: string;
   phone: string;
   plan: 'free' | 'starter' | 'pro' | 'business';
+  role: UserRole;
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
   subscriptionStatus?: 'active' | 'canceled' | 'past_due' | 'trialing' | 'incomplete' | '';

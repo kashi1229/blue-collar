@@ -43,6 +43,7 @@ export async function getCurrentUser(): Promise<User | null> {
       serviceArea: resolveField(dbData?.serviceArea as string | undefined, prefs.serviceArea, ''),
       phone: resolveField(dbData?.phone as string | undefined, prefs.phone, ''),
       plan: resolveField(dbData?.plan as string | undefined, prefs.plan, 'free') as User['plan'],
+      role: resolveField(dbData?.role as string | undefined, prefs.role, 'user') as User['role'],
       stripeCustomerId: resolveField(dbData?.stripeCustomerId as string | undefined, prefs.stripeCustomerId, ''),
       stripeSubscriptionId: resolveField(dbData?.stripeSubscriptionId as string | undefined, prefs.stripeSubscriptionId, ''),
       subscriptionStatus: resolveField(dbData?.subscriptionStatus as string | undefined, prefs.subscriptionStatus, '') as User['subscriptionStatus'],
@@ -76,6 +77,13 @@ export async function requireAuth(): Promise<User> {
   return user;
 }
 
+/**
+ * Check if a user has super admin privileges.
+ */
+export function isAdmin(user: User | null | undefined): boolean {
+  return user?.role === 'super_admin';
+}
+
 // ─── Update User Prefs ───────────────────────────────────
 
 /**
@@ -85,7 +93,7 @@ export async function requireAuth(): Promise<User> {
  */
 const DB_USER_ATTRIBUTES = [
   'email', 'name', 'businessName', 'trade', 'serviceArea',
-  'phone', 'plan', 'avatarUrl', 'createdAt',
+  'phone', 'plan', 'role', 'avatarUrl', 'createdAt',
   'stripeCustomerId', 'stripeSubscriptionId', 'subscriptionStatus', 'currentPeriodEnd',
   'billingInterval', 'billingEmail', 'billingAddress', 'taxId', 'stripeDefaultPaymentMethodId',
   'notifyEmail', 'notifySms', 'notifyPush', 'notifyMarketing',
@@ -115,7 +123,7 @@ function pickDbAttrs(source: Record<string, unknown>): Record<string, string> {
  * @throws Error if Auth prefs update fails OR DB sync fails (after create fallback)
  */
 export async function updateUserPrefs(
-  prefs: Partial<Pick<User, 'businessName' | 'trade' | 'serviceArea' | 'phone' | 'plan' | 'avatarUrl' | 'stripeCustomerId' | 'stripeSubscriptionId' | 'subscriptionStatus' | 'currentPeriodEnd' | 'billingInterval' | 'billingEmail' | 'billingAddress' | 'taxId' | 'stripeDefaultPaymentMethodId' | 'notifyEmail' | 'notifySms' | 'notifyPush' | 'notifyMarketing'>>
+  prefs: Partial<Pick<User, 'businessName' | 'trade' | 'serviceArea' | 'phone' | 'plan' | 'role' | 'avatarUrl' | 'stripeCustomerId' | 'stripeSubscriptionId' | 'subscriptionStatus' | 'currentPeriodEnd' | 'billingInterval' | 'billingEmail' | 'billingAddress' | 'taxId' | 'stripeDefaultPaymentMethodId' | 'notifyEmail' | 'notifySms' | 'notifyPush' | 'notifyMarketing'>>
 ): Promise<void> {
   const account = getAppwriteAccount();
   const current = await account.get();

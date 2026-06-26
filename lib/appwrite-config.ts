@@ -10,6 +10,10 @@ export const appwriteConfig = {
     parts: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_PARTS || '',
     codeLookups: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_CODE_LOOKUPS || '',
     messages: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_MESSAGES || '',
+    announcements: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_ANNOUNCEMENTS || '',
+    invitations: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_INVITATIONS || '',
+    adminContent: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_ADMIN_CONTENT || '',
+    analytics: process.env.NEXT_PUBLIC_APPWRITE_COLLECTION_ANALYTICS || '',
   },
   buckets: {
     documents: process.env.NEXT_PUBLIC_APPWRITE_BUCKET_DOCUMENTS || '',

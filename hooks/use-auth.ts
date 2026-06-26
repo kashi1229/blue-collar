@@ -64,6 +64,7 @@ interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  isAdmin: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, name: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -129,7 +130,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         notifySms: resolveField(dbData?.notifySms, prefs.notifySms, 'true'),
         notifyPush: resolveField(dbData?.notifyPush, prefs.notifyPush, 'false'),
         notifyMarketing: resolveField(dbData?.notifyMarketing, prefs.notifyMarketing, 'false'),
+        role: resolveField(dbData?.role, prefs.role, 'user') as User['role'],
         createdAt: session.$createdAt,
+      });
+
+      // Debug: log role info (remove after testing)
+      console.log('[Auth] Role debug:', {
+        dbRole: dbData?.role,
+        authRole: prefs.role,
+        resolvedRole: resolveField(dbData?.role, prefs.role, 'user'),
       });
     } catch (err: unknown) {
       // 401 means no active session — expected for logged-out users, don't log
@@ -202,6 +211,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user,
     isLoading,
     isAuthenticated: !!user,
+    isAdmin: user?.role === 'super_admin',
     login,
     register,
     logout,
@@ -225,6 +235,7 @@ export function useAuth() {
       user: null,
       isLoading: false,
       isAuthenticated: false,
+      isAdmin: false,
       login: async () => {},
       register: async () => {},
       logout: async () => {},

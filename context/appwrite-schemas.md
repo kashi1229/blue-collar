@@ -24,7 +24,7 @@
 | Item | Value |
 |---|---|
 | **Database Name** | `blue-collar-ai` |
-| **Total Collections** | 7 |
+| **Total Collections** | 11 (7 core + 4 admin) |
 | **Auth Provider** | Appwrite Cloud |
 | **File Storage** | Cloudinary |
 | **Total Indexes** | 19 (across all collections) |
@@ -41,6 +41,10 @@
 | `parts` | Parts search history | Many |
 | `code_lookups` | Building code search history | Many |
 | `messages` | Client text messages | Many |
+| `announcements` | Admin announcements (platform-wide) | Global |
+| `invitations` | Admin invitation links | Global |
+| `adminContent` | Theme & content settings | Global |
+| `analytics` | Daily platform analytics | Global |
 
 ---
 
@@ -62,6 +66,7 @@
 | `users` | `phone` | String | 50 | No | `""` |
 | `users` | `plan` | String | 50 | No | `"free"` |
 | `users` | `avatarUrl` | String | 2048 | No | `""` |
+| `users` | `role` | String | 50 | No | `"user"` |
 | `users` | `createdAt` | String | 30 | No | `""` |
 | `users` | `stripeCustomerId` | String | 256 | No | `""` |
 | `users` | `stripeSubscriptionId` | String | 256 | No | `""` |
@@ -124,6 +129,7 @@ Stores user profile and business information. This is the root collection — ev
 | 16 | `notifySms` | string | no | `"true"` | SMS notification preference. `"true"` or `"false"`. |
 | 17 | `notifyPush` | string | no | `"false"` | Push notification preference. `"true"` or `"false"`. |
 | 18 | `notifyMarketing` | string | no | `"false"` | Marketing email preference. `"true"` or `"false"`. |
+| 19 | `role` | string | no | `"user"` | User role. `"user"` (default) or `"super_admin"` for admin access. |
 
 ### Indexes
 
@@ -972,6 +978,181 @@ Appwrite uses a **role-based permission system**. Each document has four permiss
 | 14 | `STRIPE_SECRET_KEY` | Stripe secret key (server-side only) | `sk_live_abc123...` |
 | 15 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe publishable key (client-side) | `pk_live_abc123...` |
 | 16 | `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret | `whsec_abc123...` |
+
+---
+
+## Admin Collections (Super Admin Platform)
+
+> These 4 collections are used by the super admin platform for announcements, invitations, content management, and analytics.
+
+### `announcements`
+
+| # | Attribute | Type | Required | Default | Description |
+|---|---|---|---|---|---|
+| 1 | `$id` | string (auto) | yes | `unique()` | Document ID |
+| 2 | `title` | string | yes | - | Announcement title |
+| 3 | `body` | string | yes | - | Announcement body text |
+| 4 | `type` | string | no | `"info"` | Type: `info`, `warning`, or `success` |
+| 5 | `active` | boolean | no | `true` | Whether announcement is visible to users |
+| 6 | `createdBy` | string | yes | - | User ID of admin who created it |
+| 7 | `$createdAt` | string (auto) | yes | - | Creation timestamp |
+| 8 | `$updatedAt` | string (auto) | yes | - | Last update timestamp |
+
+#### Indexes
+
+| # | Index Name | Type | Attributes Indexed | Purpose |
+|---|---|---|---|---|
+| 1 | `createdAt` | key | `$createdAt` | Sort by creation date (newest first) |
+| 2 | `active_createdAt` | composite | `active`, `$createdAt` | Filter active announcements, sorted by date |
+
+#### Permissions
+
+| Operation | Rule | Who Can Perform |
+|---|---|---|
+| **Read** | `team:super_admins` | Admin users only |
+| **Write** | `team:super_admins` | Admin users only |
+| **Create** | `team:super_admins` | Admin users only |
+| **Delete** | `team:super_admins` | Admin users only |
+
+#### Code That Queries This Collection
+
+| File | Function | Operation | Query |
+|---|---|---|---|
+| `lib/admin-db.ts` | `getAnnouncements()` | listDocuments | orderDesc `$createdAt` |
+| `lib/admin-db.ts` | `getActiveAnnouncements()` | listDocuments | `active == true`, orderDesc `$createdAt` |
+| `lib/admin-db.ts` | `createAnnouncement()` | createDocument | N/A |
+| `lib/admin-db.ts` | `updateAnnouncement()` | updateDocument | by `$id` |
+| `lib/admin-db.ts` | `deleteAnnouncement()` | deleteDocument | by `$id` |
+
+---
+
+### `invitations`
+
+| # | Attribute | Type | Required | Default | Description |
+|---|---|---|---|---|---|
+| 1 | `$id` | string (auto) | yes | `unique()` | Document ID |
+| 2 | `email` | string | no | - | Invited user's email (optional) |
+| 3 | `token` | string | yes | - | Unique invitation token (UUID) |
+| 4 | `trade` | string | no | `""` | Pre-selected trade for invitee |
+| 5 | `createdBy` | string | yes | - | Admin user ID who sent invite |
+| 6 | `usedCount` | integer | no | `0` | Number of times invitation has been used |
+| 7 | `usedBy` | string | no | - | User ID who used the invitation |
+| 8 | `usedAt` | string | no | - | Timestamp when invitation was used |
+| 9 | `status` | string | no | `"active"` | Status: `active`, `used`, or `revoked` |
+| 10 | `maxUses` | integer | no | `1` | Maximum number of uses allowed |
+| 11 | `expiresAt` | string | no | - | Expiration timestamp (optional) |
+| 12 | `$createdAt` | string (auto) | yes | - | Creation timestamp |
+
+#### Indexes
+
+| # | Index Name | Type | Attributes Indexed | Purpose |
+|---|---|---|---|---|
+| 1 | `createdAt` | key | `$createdAt` | Sort by creation date (newest first) |
+| 2 | `token` | unique | `token` | Fast lookup by invitation token (prevents duplicates) |
+| 3 | `email` | key | `email` | Lookup invitations by email |
+| 4 | `status` | key | `status` | Filter by status (active, used, revoked) |
+
+#### Permissions
+
+| Operation | Rule | Who Can Perform |
+|---|---|---|
+| **Read** | `team:super_admins` | Admin users only |
+| **Write** | `team:super_admins` | Admin users only |
+| **Create** | `team:super_admins` | Admin users only |
+| **Delete** | `team:super_admins` | Admin users only |
+
+#### Code That Queries This Collection
+
+| File | Function | Operation | Query |
+|---|---|---|---|
+| `lib/admin-db.ts` | `getInvitations()` | listDocuments | orderDesc `$createdAt` |
+| `lib/admin-db.ts` | `getInvitationByToken()` | listDocuments | `token == {token}` |
+| `lib/admin-db.ts` | `createInvitation()` | createDocument | N/A |
+| `lib/admin-db.ts` | `useInvitation()` | updateDocument | by `$id` |
+| `lib/admin-db.ts` | `revokeInvitation()` | updateDocument | by `$id` |
+| `lib/admin-db.ts` | `deleteInvitation()` | deleteDocument | by `$id` |
+
+---
+
+### `adminContent`
+
+| # | Attribute | Type | Required | Default | Description |
+|---|---|---|---|---|---|
+| 1 | `$id` | string (auto) | yes | `unique()` | Document ID |
+| 2 | `key` | string | yes | - | Content key (e.g., `theme.primaryColor`) |
+| 3 | `value` | string | yes | - | Content value |
+| 4 | `updatedBy` | string | yes | - | Admin user ID who last updated |
+| 5 | `$updatedAt` | string (auto) | yes | - | Last update timestamp |
+
+#### Indexes
+
+| # | Index Name | Type | Attributes Indexed | Purpose |
+|---|---|---|---|---|
+| 1 | `key` | unique | `key` | Fast lookup by content key |
+
+#### Permissions
+
+| Operation | Rule | Who Can Perform |
+|---|---|---|
+| **Read** | `team:super_admins` | Admin users only |
+| **Write** | `team:super_admins` | Admin users only |
+| **Create** | `team:super_admins` | Admin users only |
+| **Delete** | `team:super_admins` | Admin users only |
+
+#### Code That Queries This Collection
+
+| File | Function | Operation | Query |
+|---|---|---|---|
+| `lib/admin-db.ts` | `getAdminContent()` | listDocuments | `limit(1)` |
+| `lib/admin-db.ts` | `updateAdminContent()` | updateDocument / createDocument | Upsert pattern |
+
+#### Notes
+
+- This collection stores a single document with all theme and content settings.
+- Uses an upsert pattern: check if document exists, then update or create.
+
+---
+
+### `analytics`
+
+| # | Attribute | Type | Required | Default | Description |
+|---|---|---|---|---|---|
+| 1 | `$id` | string (auto) | yes | `unique()` | Document ID |
+| 2 | `userId` | string | yes | - | User ID who triggered the event |
+| 3 | `page` | string | yes | - | Page path visited |
+| 4 | `type` | string | no | `"pageview"` | Event type (e.g., `pageview`) |
+| 5 | `timestamp` | string | yes | - | ISO 8601 timestamp of event |
+| 6 | `$createdAt` | string (auto) | yes | - | Creation timestamp |
+
+#### Indexes
+
+| # | Index Name | Type | Attributes Indexed | Purpose |
+|---|---|---|---|---|
+| 1 | `createdAt` | key | `$createdAt` | Sort by creation date |
+| 2 | `timestamp` | key | `timestamp` | Time-range queries (today, this week) |
+| 3 | `userId` | key | `userId` | Filter by user |
+
+#### Permissions
+
+| Operation | Rule | Who Can Perform |
+|---|---|---|
+| **Read** | `team:super_admins` | Admin users only |
+| **Write** | `team:super_admins` | Admin users only |
+| **Create** | `team:super_admins` | Admin users only |
+| **Delete** | `team:super_admins` | Admin users only |
+
+#### Code That Queries This Collection
+
+| File | Function | Operation | Query |
+|---|---|---|---|
+| `lib/admin-db.ts` | `trackPageView()` | createDocument | N/A |
+| `lib/admin-db.ts` | `getAnalyticsSummary()` | listDocuments | `timestamp >= {todayStart}`, `timestamp >= {weekAgo}` |
+
+#### Notes
+
+- Each document represents one page view event.
+- `getAnalyticsSummary()` aggregates views today, this week, and total.
+- Unique users counted by deduplicating `userId` in results.
 
 ---
 
