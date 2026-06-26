@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { useAuth } from '@/hooks/use-auth';
+import { PlanGate } from '@/components/ui/plan-gate';
 import { useRealtime } from '@/hooks/use-realtime';
 import { getJobs, deleteJob } from '@/lib/database';
 import { JobCard } from '@/components/jobs/job-card';
@@ -142,6 +143,7 @@ export default function JobsPage() {
   // ─── Loading State ────────────────────────────────────
   if (isLoading) {
     return (
+      <PlanGate requiredPlan="starter" feature="Job History">
       <div className="space-y-6">
         <div className="h-8 w-48 bg-neutral-200 dark:bg-neutral-800 rounded animate-pulse" />
         <div className="h-14 bg-neutral-200 dark:bg-neutral-800 rounded-lg animate-pulse" />
@@ -154,10 +156,12 @@ export default function JobsPage() {
           <div key={i} className="h-24 bg-neutral-200 dark:bg-neutral-800 rounded-xl animate-pulse" />
         ))}
       </div>
+      </PlanGate>
     );
   }
 
   return (
+    <PlanGate requiredPlan="starter" feature="Job History">
     <div className="space-y-6">
       {/* Header */}
       <ScrollAnimate>
@@ -247,5 +251,6 @@ export default function JobsPage() {
         </div>
       </Modal>
     </div>
+    </PlanGate>
   );
 }

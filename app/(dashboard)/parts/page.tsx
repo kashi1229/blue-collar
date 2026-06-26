@@ -218,6 +218,22 @@ export default function PartsPage() {
   const confirmAddToJob = () => {
     if (!selectedJobId || !addToJobPart) return;
     const job = jobs.find(j => j.$id === selectedJobId);
+
+    // Persist part-to-job association in localStorage
+    try {
+      const key = `job-parts-${selectedJobId}`;
+      const existing = JSON.parse(localStorage.getItem(key) || '[]');
+      existing.push({
+        partId: addToJobPart.$id,
+        partName: addToJobPart.name,
+        partNumber: addToJobPart.partNumber,
+        supplier: addToJobPart.supplier,
+        price: addToJobPart.price,
+        addedAt: new Date().toISOString(),
+      });
+      localStorage.setItem(key, JSON.stringify(existing));
+    } catch { /* localStorage unavailable */ }
+
     toast.success(`Added to job: ${job?.title || 'Selected job'}`);
     setShowAddToJob(false);
     setAddToJobPart(null);

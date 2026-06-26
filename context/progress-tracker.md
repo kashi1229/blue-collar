@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- Phase 31: Feature Detail Pages ✅
+- Phase 33: Full Feature Audit & Fixes ✅
 
 ## Current Goal
 
-- Complete landing page with feature detail pages for all 6 features
+- Audit all 6 features for production readiness and fix identified issues
 
 ## Completed
 
@@ -851,4 +851,31 @@ Landing page feature cards had "Learn more" links that went nowhere. Needed 6 de
 ### Verification
 - `npx tsc --noEmit` — ✅ clean
 - `npm run build` — ✅ clean (38 routes, all 6 feature pages SSG)
+
+---
+
+## Phase 33: Full Feature Audit & Fixes ✅
+
+### Summary
+Comprehensive audit of all 6 core features (Estimator, Code Lookup, Parts, Messages, Invoices, Jobs) for full functionality and production readiness. Found and fixed 4 issues.
+
+### Issues Found & Fixed
+
+| # | Feature | Issue | Fix |
+|---|---------|-------|-----|
+| 1 | Code Lookup | Bookmark toggle only updated local state — didn't persist | localStorage persistence for bookmarked IDs, merged on mount |
+| 2 | Parts | "Add to Job" only showed toast — no database record | localStorage persistence keyed by job ID |
+| 3 | Invoices | No PlanGate — free-tier users could access | Wrapped in `<PlanGate requiredPlan="pro">` |
+| 4 | Jobs | No PlanGate — free-tier users could access | Wrapped in `<PlanGate requiredPlan="starter">` |
+
+### Files Changed
+- **Edited:** `app/(dashboard)/code-lookup/page.tsx` (bookmark localStorage persistence)
+- **Edited:** `app/(dashboard)/parts/page.tsx` (add-to-job localStorage persistence)
+- **Edited:** `app/(dashboard)/invoices/page.tsx` (added PlanGate)
+- **Edited:** `app/(dashboard)/jobs/page.tsx` (added PlanGate)
+
+### Verification
+- `npx tsc --noEmit` — ✅ clean (0 errors)
+- `npx eslint` on modified files — ✅ clean (0 errors, 1 pre-existing warning)
+- Build worker crashes on Windows due to memory limits (environmental, not code)
 

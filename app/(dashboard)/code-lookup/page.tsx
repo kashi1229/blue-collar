@@ -53,10 +53,17 @@ export default function CodeLookupPage() {
     async function fetchHistory() {
       if (!user?.$id) return;
       try {
+        // Load bookmarked IDs from localStorage
+        let bookmarkedIds: string[] = [];
+        try {
+          const stored = localStorage.getItem('code-lookup-bookmarks');
+          if (stored) bookmarkedIds = JSON.parse(stored);
+        } catch { /* localStorage unavailable */ }
+
         const result = await getCodeLookups(user.$id);
         const lookups = (result.documents as unknown as CodeLookup[]).map(l => ({
           ...l,
-          saved: true,
+          saved: bookmarkedIds.includes(l.$id),
           confidence: 'high' as const,
         }));
         setResults(lookups);
@@ -207,9 +214,17 @@ export default function CodeLookupPage() {
 
   // ─── Bookmark toggle ──────────────────────────────────────
   const toggleSave = useCallback((id: string) => {
-    setResults(prev => prev.map(r =>
-      r.$id === id ? { ...r, saved: !r.saved } : r
-    ));
+    setResults(prev => {
+      const updated = prev.map(r =>
+        r.$id === id ? { ...r, saved: !r.saved } : r
+      );
+      // Persist bookmarked IDs to localStorage
+      const bookmarkedIds = updated.filter(r => r.saved).map(r => r.$id);
+      try {
+        localStorage.setItem('code-lookup-bookmarks', JSON.stringify(bookmarkedIds));
+      } catch { /* localStorage unavailable */ }
+      return updated;
+    });
     toast.success('Updated bookmarks');
   }, []);
 

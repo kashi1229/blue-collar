@@ -15,6 +15,7 @@
 11. [All Permissions — Detailed Reference](#all-permissions--detailed-reference)
 12. [Cloudinary Storage](#cloudinary-storage)
 13. [Environment Variables](#environment-variables)
+14. [Missing Fields — Phase 33 Audit](#missing-fields--phase-33-audit)
 
 ---
 
@@ -35,8 +36,8 @@
 |---|---|---|
 | `users` | User profiles and business info | 1 |
 | `jobs` | Job records (central hub) | Many |
-| `quotes` | Generated price quotes | Many |
-| `invoices` | Generated invoices | Many |
+| `quotes` | Generated price quotes (links parts to jobs via `jobId` + `items`) | Many |
+| `invoices` | Generated invoices (links parts to jobs via `jobId` + `items`) | Many |
 | `parts` | Parts search history | Many |
 | `code_lookups` | Building code search history | Many |
 | `messages` | Client text messages | Many |
@@ -449,6 +450,7 @@ Stores NEC and building code search history. Each record represents one AI-power
 | 5 | `codeReference` | string | yes | - | NEC/code section reference (e.g., "NEC 210.11(C)(1)") |
 | 6 | `section` | string | no | `""` | Section name (e.g., "Branch Circuits Required") |
 | 7 | `createdAt` | string | yes | `now()` | ISO 8601 timestamp |
+| 8 | `saved` | boolean | no | `false` | Whether user bookmarked this lookup. **Currently unused — stored in localStorage instead. See Missing Fields below.** |
 
 ### Indexes
 
@@ -970,3 +972,52 @@ Appwrite uses a **role-based permission system**. Each document has four permiss
 | 14 | `STRIPE_SECRET_KEY` | Stripe secret key (server-side only) | `sk_live_abc123...` |
 | 15 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe publishable key (client-side) | `pk_live_abc123...` |
 | 16 | `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret | `whsec_abc123...` |
+
+---
+
+## Missing Fields — Phase 33 Audit
+
+> Identified during the full feature audit. These are fields that the code
+> references or needs but don't exist in the current Appwrite schema.
+
+### Missing Field: `code_lookups.saved`
+
+| Property | Value |
+|---|---|
+| **Collection** | `code_lookups` |
+| **Attribute** | `saved` |
+| **Type** | boolean |
+| **Required** | No |
+| **Default** | `false` |
+| **Purpose** | Bookmark flag — allows users to save favorite code lookups for quick access |
+
+**Current Workaround:** Bookmarks are stored in `localStorage` under key `code-lookup-bookmarks` as an array of document IDs. This persists per-device but doesn't sync across devices.
+
+**To Enable Cross-Device Sync:**
+1. Add `saved` boolean attribute to `code_lookups` collection in Appwrite Console
+2. Add `updateCodeLookup()` function to `lib/database.ts` (follows same pattern as `updateJob`)
+3. Update `toggleSave` in `app/(dashboard)/code-lookup/page.tsx` to call `updateCodeLookup(id, { saved })` instead of localStorage
+
+### Adding Parts to Jobs — Correct Approach
+
+Parts are linked to jobs through the **`quotes`** collection, not a separate collection. The flow is:
+
+1. User searches for a part in the Parts Assistant
+2. User clicks "Add to Job" and selects a job
+3. The part is added as a **line item** to that job's quote via `createQuote()` or `updateQuote()`
+
+**Existing collections that handle this:**
+
+| Collection | Field | How It Links Parts to Jobs |
+|---|---|---|
+| `quotes` | `jobId` | Each quote belongs to a job |
+| `quotes` | `items` (LineItem[]) | Parts are stored as line items with description, quantity, unitPrice |
+| `invoices` | `jobId` | Each invoice belongs to a job |
+| `invoices` | `items` (LineItem[]) | Parts are stored as line items for billing |
+
+**Current Workaround:** Part-to-job associations are stored in `localStorage` under key `job-parts-{jobId}`. This persists per-device but isn't accessible from invoice creation.
+
+**To Enable Proper Flow:** Update `confirmAddToJob` in `app/(dashboard)/parts/page.tsx` to:
+1. Get or create a draft quote for the selected job
+2. Add the part as a LineItem to that quote's `items` array
+3. Update the quote via `updateQuote()`

@@ -14,6 +14,7 @@ import { Modal } from '@/components/ui/modal';
 import { ScrollAnimate } from '@/components/ui/scroll-animate';
 import { formatCurrency, formatDate, getStatusColor, getStatusLabel } from '@/lib/utils';
 import { useAuth } from '@/hooks/use-auth';
+import { PlanGate } from '@/components/ui/plan-gate';
 import { getInvoices, updateInvoice, deleteInvoice } from '@/lib/database';
 import { authFetch } from '@/lib/auth-fetch';
 import toast from 'react-hot-toast';
@@ -194,6 +195,7 @@ export default function InvoicesPage() {
 
   if (isLoading) {
     return (
+      <PlanGate requiredPlan="pro" feature="Invoices">
       <div className="space-y-6">
         <div className="h-8 w-48 bg-neutral-200 dark:bg-neutral-800 rounded animate-pulse" />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -205,10 +207,12 @@ export default function InvoicesPage() {
           <div key={i} className="h-20 bg-neutral-200 dark:bg-neutral-800 rounded-xl animate-pulse" />
         ))}
       </div>
+      </PlanGate>
     );
   }
 
   return (
+    <PlanGate requiredPlan="pro" feature="Invoices">
     <div className="space-y-6">
       <ScrollAnimate>
         <div className="flex items-center justify-between">
@@ -505,5 +509,6 @@ export default function InvoicesPage() {
         </div>
       </Modal>
     </div>
+    </PlanGate>
   );
 }
