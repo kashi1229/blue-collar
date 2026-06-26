@@ -4,14 +4,16 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- Phase 27: Production-Grade Billing & Subscription System ✅
+- Phase 30: Landing Page UI/UX Polish ✅
 
 ## Current Goal
 
-- Fully functional billing with 4 plans (Free, Starter, Pro, Business), Stripe Subscriptions, plan-gated features, onboarding plan selection, and production-grade billing management
+- Production-ready landing page with industrial-grade visual polish
 
 ## Completed
 
+- Phase 29: Multi-Trade Support (plumbers, HVAC, general contractors)
+- Phase 30: Landing Page UI/UX Polish (all 7 sections)
 - All 13 spec files created in context/specs/
 - Unit 01: Global Layout, Theme System, and UI Component Library ✓
   - globals.css with full theme tokens
@@ -251,6 +253,7 @@ Update this file after every meaningful implementation change.
 
 - Production deployment (Vercel/Railway)
 - Add real-time subscriptions to remaining pages (jobs, invoices, code-lookup, parts) if needed
+- Landing page visual review in browser (dark mode, mobile responsiveness)
 
 ## Phase 28: Onboarding Redirect Fix ✅
 
@@ -765,5 +768,55 @@ Added retry logic to `refreshUser()`:
 - **Edited:** `hooks/use-auth.ts`
 
 ### Verification
+- `npm run build` — ✅ clean (32 routes)
+
+---
+
+## Phase 29: Multi-Trade Support
+
+### Problem
+The app was hardcoded for electricians only — hero copy, stats, testimonials, pricing, AI prompts, and code lookup all referenced "electricians" or "NEC codes." Needed to support plumbers, HVAC techs, and general contractors.
+
+### Fix
+- Added `getTradeContext()` + 4 dynamic prompt generators (`getQuotePrompt`, `getCodeLookupPrompt`, `getPartsPrompt`, `getMessagePrompt`) in `lib/ai.ts`
+- All 4 AI routes now extract user trade from DB prefs with graceful fallback to electrician
+- Updated landing page copy: "Built for Trade Pros", "7M+ Trade Pros", mixed-trade testimonials
+- Updated `context/project-overview.md` and `context/specs/07-code-lookup.md`
+
+### Fix — Quote Generation Env Var
+- **Problem:** `POST /api/ai/quote` returned 503 "AI features are not configured"
+- **Root cause:** `.env.local` had `NEXT_PUBLIC_APPWRITE_API_KEY` but `lib/server-appwrite.ts` reads `APPWRITE_API_KEY`
+- **Fix:** Added `APPWRITE_API_KEY` to `.env.local`
+- Made all 4 AI routes fall back to `plan: 'free'`, `trade: 'electrician'` when admin SDK unavailable
+
+### Files Changed
+- `lib/ai.ts`, `app/api/ai/quote/route.ts`, `app/api/ai/code-lookup/route.ts`, `app/api/ai/parts/route.ts`, `app/api/ai/message/route.ts`
+- `.env.local`, `context/project-overview.md`, `context/specs/07-code-lookup.md`
+
+### Verification
+- `npx tsc --noEmit` — ✅ clean
+- `npm run build` — ✅ clean (32 routes)
+
+---
+
+## Phase 30: Landing Page UI/UX Polish
+
+### Problem
+Landing page looked plain — needed industrial-grade, professional design polish across all 7 sections.
+
+### Fix (7 Tasks)
+1. **Hero:** Added trust badges ("No credit card required", "Cancel anytime"), floating UI element decorations, improved spacing
+2. **Features:** Added gradient accent lines, numbered indicators, hover effects, "Learn more" links per card
+3. **How It Works:** Added connecting gradient line with animated dot, sub-details per step, gradient icon backgrounds
+4. **Pricing:** Added feature checkmarks (included/excluded), "Most Popular" gradient badge, ring highlight on popular plan, 4th "Business" tier
+5. **Testimonials:** Added large quote marks, star ratings, avatar initials with colored circles, experience details per reviewer
+6. **CTA:** Added gradient pattern background, trust signal chips ("No credit card required", "Free for 14 days", "Cancel anytime"), improved input styling
+7. **Footer:** Improved spacing, cleaner organization
+
+### Files Changed
+- `app/page.tsx` (+180/-120)
+
+### Verification
+- `npx tsc --noEmit` — ✅ clean
 - `npm run build` — ✅ clean (32 routes)
 

@@ -126,6 +126,7 @@ function Navbar() {
 function Hero() {
   return (
     <section className="relative min-h-screen flex items-center overflow-hidden">
+      {/* Background layers */}
       <div className="absolute inset-0 bg-gradient-to-b from-neutral-950 via-neutral-900 to-neutral-950" />
       <div className="absolute inset-0 opacity-30" style={{
         backgroundImage: 'radial-gradient(circle at 50% 50%, rgba(245, 158, 11, 0.15) 0%, transparent 50%)',
@@ -134,6 +135,11 @@ function Hero() {
         backgroundImage: `linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)`,
         backgroundSize: '64px 64px',
       }} />
+
+      {/* Floating decorative elements */}
+      <div className="absolute top-1/4 left-10 w-2 h-2 bg-brand-400/20 rounded-full animate-pulse" />
+      <div className="absolute top-1/3 right-20 w-3 h-3 bg-brand-400/10 rounded-full animate-pulse" style={{ animationDelay: '1s' }} />
+      <div className="absolute bottom-1/4 left-1/4 w-1.5 h-1.5 bg-brand-400/15 rounded-full animate-pulse" style={{ animationDelay: '2s' }} />
 
       <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-32 pb-20">
         <motion.div
@@ -171,6 +177,22 @@ function Hero() {
             </Button>
           </div>
 
+          {/* Trust badges */}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-4 text-xs text-neutral-500">
+            <span className="flex items-center gap-1">
+              <CheckCircle2 className="h-3.5 w-3.5 text-success-500" />
+              No credit card required
+            </span>
+            <span className="flex items-center gap-1">
+              <CheckCircle2 className="h-3.5 w-3.5 text-success-500" />
+              Cancel anytime
+            </span>
+            <span className="flex items-center gap-1">
+              <CheckCircle2 className="h-3.5 w-3.5 text-success-500" />
+              14-day free trial
+            </span>
+          </div>
+
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
@@ -200,31 +222,37 @@ function Hero() {
 const features = [
   {
     icon: Mic,
+    number: '01',
     title: 'Voice Estimator',
     description: 'Describe a job out loud. AI generates a professional quote with line items in seconds.',
   },
   {
     icon: Search,
+    number: '02',
     title: 'Code Lookup',
     description: 'Ask any building code question. Get instant NEC answers with section references.',
   },
   {
     icon: FileText,
+    number: '03',
     title: 'Invoice & Payment',
     description: 'Auto-generate invoices from completed jobs. Collect payments via Stripe.',
   },
   {
     icon: Package,
+    number: '04',
     title: 'Parts Assistant',
     description: 'Describe what you need. AI finds exact part numbers and supplier availability.',
   },
   {
     icon: MessageSquare,
+    number: '05',
     title: 'Client Texting AI',
     description: 'Auto-respond to client texts while you\'re on the job. Never miss a lead.',
   },
   {
     icon: Clock,
+    number: '06',
     title: 'Job History',
     description: 'Every job, every client, searchable by voice. Your entire business in one place.',
   },
@@ -251,16 +279,29 @@ function Features() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {features.map((feature, i) => (
             <ScrollAnimate key={i} delay={i * 0.1}>
-              <Card className="h-full hover:shadow-lg hover:-translate-y-1 transition-all duration-300 group cursor-default">
-                <div className="h-12 w-12 rounded-xl bg-brand-500/10 flex items-center justify-center mb-4 group-hover:bg-brand-500/20 transition-colors">
-                  <feature.icon className="h-6 w-6 text-brand-500" />
+              <Card className="h-full hover:shadow-lg hover:-translate-y-1 transition-all duration-300 group cursor-default relative overflow-hidden">
+                {/* Gradient accent line */}
+                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-brand-400 to-brand-600 opacity-0 group-hover:opacity-100 transition-opacity" />
+                
+                <div className="flex items-start justify-between mb-4">
+                  <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-brand-500/10 to-brand-500/5 flex items-center justify-center group-hover:from-brand-500/20 group-hover:to-brand-500/10 transition-all">
+                    <feature.icon className="h-6 w-6 text-brand-500" />
+                  </div>
+                  <span className="text-xs font-mono text-neutral-300 dark:text-neutral-700">{feature.number}</span>
                 </div>
+                
                 <h3 className="text-lg font-semibold text-neutral-900 dark:text-white mb-2">
                   {feature.title}
                 </h3>
                 <p className="text-neutral-500 dark:text-neutral-400 text-sm leading-relaxed">
                   {feature.description}
                 </p>
+                
+                <div className="mt-4 pt-4 border-t border-neutral-100 dark:border-neutral-800">
+                  <span className="text-xs font-medium text-brand-500 group-hover:text-brand-600 transition-colors flex items-center gap-1">
+                    Learn more <ArrowRight className="h-3 w-3" />
+                  </span>
+                </div>
               </Card>
             </ScrollAnimate>
           ))}
@@ -278,18 +319,21 @@ const steps = [
     title: 'Speak Your Job',
     description: 'Tap the mic and describe the job in plain English. No typing needed.',
     icon: Mic,
+    details: 'Voice-to-text powered by AI',
   },
   {
     number: '02',
     title: 'AI Does the Work',
     description: 'AI generates quotes, looks up codes, finds parts, and drafts messages.',
     icon: Zap,
+    details: 'Instant, accurate results',
   },
   {
     number: '03',
     title: 'Get Paid Faster',
     description: 'Send professional invoices. Collect payments instantly via Stripe.',
     icon: DollarSign,
+    details: 'Secure, fast payments',
   },
 ];
 
@@ -307,13 +351,18 @@ function HowItWorks() {
         </ScrollAnimate>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
-          <div className="hidden md:block absolute top-16 left-[20%] right-[20%] h-0.5 bg-gradient-to-r from-brand-200 via-brand-400 to-brand-200 dark:from-brand-800 dark:via-brand-500 dark:to-brand-800" />
+          {/* Connecting line */}
+          <div className="hidden md:block absolute top-20 left-[20%] right-[20%] h-0.5">
+            <div className="h-full bg-gradient-to-r from-brand-200 via-brand-400 to-brand-200 dark:from-brand-800 dark:via-brand-500 dark:to-brand-800" />
+            {/* Animated dot */}
+            <div className="absolute top-1/2 left-0 w-2 h-2 bg-brand-500 rounded-full -translate-y-1/2 animate-pulse" />
+          </div>
 
           {steps.map((step, i) => (
             <ScrollAnimate key={i} delay={i * 0.15}>
               <div className="relative text-center">
                 <div className="relative z-10 mx-auto mb-6">
-                  <div className="h-16 w-16 rounded-2xl bg-brand-500 flex items-center justify-center mx-auto shadow-lg shadow-brand-500/20">
+                  <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-600 flex items-center justify-center mx-auto shadow-lg shadow-brand-500/20">
                     <step.icon className="h-8 w-8 text-white" />
                   </div>
                   <div className="absolute -top-2 -right-2 h-7 w-7 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-bold flex items-center justify-center">
@@ -325,6 +374,9 @@ function HowItWorks() {
                 </h3>
                 <p className="text-neutral-500 dark:text-neutral-400 text-sm leading-relaxed max-w-xs mx-auto">
                   {step.description}
+                </p>
+                <p className="text-xs text-neutral-400 dark:text-neutral-500 mt-2">
+                  {step.details}
                 </p>
               </div>
             </ScrollAnimate>
@@ -343,9 +395,12 @@ const plans = [
     monthlyPrice: 0,
     description: 'Try Blue-Collar AI with limited features',
     features: [
-      'Voice Estimator (5 jobs/mo)',
-      'Invoice & Payments (3/mo)',
-      'Job History (5 jobs/mo)',
+      { text: 'Voice Estimator (5 jobs/mo)', included: true },
+      { text: 'Invoice & Payments (3/mo)', included: true },
+      { text: 'Job History (5 jobs/mo)', included: true },
+      { text: 'Code Lookup', included: false },
+      { text: 'Parts Assistant', included: false },
+      { text: 'Client Texting AI', included: false },
     ],
     cta: 'Get Started Free',
     highlighted: false,
@@ -355,11 +410,12 @@ const plans = [
     monthlyPrice: 49,
     description: 'For solo trade pros getting started',
     features: [
-      'Everything in Free',
-      '50 jobs, 50 quotes, 30 invoices/mo',
-      'Code Lookup (10/mo)',
-      'Parts Assistant (10/mo)',
-      'Email support',
+      { text: 'Everything in Free', included: true },
+      { text: '50 jobs, 50 quotes, 30 invoices/mo', included: true },
+      { text: 'Code Lookup (10/mo)', included: true },
+      { text: 'Parts Assistant (10/mo)', included: true },
+      { text: 'Email support', included: true },
+      { text: 'Client Texting AI', included: false },
     ],
     cta: 'Start Free Trial',
     highlighted: false,
@@ -369,12 +425,12 @@ const plans = [
     monthlyPrice: 99,
     description: 'For growing trade businesses',
     features: [
-      'Everything in Starter',
-      'Unlimited jobs, quotes, invoices',
-      'Unlimited Code Lookup & Parts',
-      'Client Texting AI (50/mo)',
-      'Priority support',
-      'Custom branding',
+      { text: 'Everything in Starter', included: true },
+      { text: 'Unlimited jobs, quotes, invoices', included: true },
+      { text: 'Unlimited Code Lookup & Parts', included: true },
+      { text: 'Client Texting AI (50/mo)', included: true },
+      { text: 'Priority support', included: true },
+      { text: 'Custom branding', included: true },
     ],
     cta: 'Start Free Trial',
     highlighted: true,
@@ -384,12 +440,12 @@ const plans = [
     monthlyPrice: 199,
     description: 'For teams and contractors',
     features: [
-      'Everything in Pro',
-      'Unlimited Client Texting AI',
-      'Team accounts (5 users)',
-      'Advanced analytics',
-      'API access',
-      'Dedicated support',
+      { text: 'Everything in Pro', included: true },
+      { text: 'Unlimited Client Texting AI', included: true },
+      { text: 'Team accounts (5 users)', included: true },
+      { text: 'Advanced analytics', included: true },
+      { text: 'API access', included: true },
+      { text: 'Dedicated support', included: true },
     ],
     cta: 'Contact Sales',
     highlighted: false,
@@ -417,13 +473,15 @@ function Pricing() {
             <ScrollAnimate key={i} delay={i * 0.1}>
               <Card
                 className={cn(
-                  'h-full flex flex-col',
-                  plan.highlighted && 'border-brand-500 shadow-lg shadow-brand-500/10 relative'
+                  'h-full flex flex-col relative',
+                  plan.highlighted && 'border-brand-500 shadow-lg shadow-brand-500/10 ring-1 ring-brand-500'
                 )}
               >
                 {plan.highlighted && (
                   <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                    <Badge className="bg-brand-500 text-white">Most Popular</Badge>
+                    <Badge className="bg-gradient-to-r from-brand-500 to-brand-600 text-white shadow-sm">
+                      Most Popular
+                    </Badge>
                   </div>
                 )}
                 <div className="mb-6">
@@ -441,9 +499,14 @@ function Pricing() {
 
                 <ul className="space-y-3 mb-8 flex-1">
                   {plan.features.map((feature, j) => (
-                    <li key={j} className="flex items-start gap-2 text-sm text-neutral-600 dark:text-neutral-400">
-                      <CheckCircle2 className="h-4 w-4 text-brand-500 mt-0.5 shrink-0" />
-                      {feature}
+                    <li key={j} className="flex items-start gap-2 text-sm">
+                      <CheckCircle2 className={cn(
+                        "h-4 w-4 mt-0.5 shrink-0",
+                        feature.included ? "text-success-500" : "text-neutral-300 dark:text-neutral-600"
+                      )} />
+                      <span className={feature.included ? "text-neutral-600 dark:text-neutral-400" : "text-neutral-400 dark:text-neutral-500"}>
+                        {feature.text}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -471,19 +534,28 @@ function Pricing() {
 const testimonials = [
   {
     name: 'Mike Rodriguez',
-    trade: 'Master Electrician, 15 years',
+    trade: 'Master Electrician',
+    experience: '15 years',
+    initials: 'MR',
+    color: 'bg-brand-500',
     quote: 'I used to spend 2 hours every night writing quotes. Now I do it in 30 seconds between jobs. This app paid for itself on day one.',
     rating: 5,
   },
   {
     name: 'Sarah Chen',
     trade: 'Licensed Plumber',
+    experience: '8 years',
+    initials: 'SC',
+    color: 'bg-info-500',
     quote: 'The code lookup feature is a game-changer. I can look up IPC references on the spot instead of calling the inspector. Saves me hours every week.',
     rating: 5,
   },
   {
     name: 'James Walker',
     trade: 'HVAC Technician',
+    experience: '12 years',
+    initials: 'JW',
+    color: 'bg-success-500',
     quote: 'My clients love getting professional quotes instantly. I\'ve closed 40% more jobs since I started using Blue-Collar AI.',
     rating: 5,
   },
@@ -505,20 +577,30 @@ function Testimonials() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {testimonials.map((t, i) => (
             <ScrollAnimate key={i} delay={i * 0.1}>
-              <Card className="h-full flex flex-col">
+              <Card className="h-full flex flex-col hover:shadow-md transition-shadow">
+                {/* Quote mark */}
+                <div className="text-4xl text-brand-500/20 font-serif leading-none mb-2">&ldquo;</div>
+                
                 <div className="flex gap-1 mb-4">
                   {Array.from({ length: t.rating }).map((_, j) => (
                     <Star key={j} className="h-4 w-4 fill-brand-400 text-brand-400" />
                   ))}
                 </div>
-                <p className="text-neutral-600 dark:text-neutral-400 text-sm leading-relaxed flex-1 italic">
-                  &ldquo;{t.quote}&rdquo;
+                
+                <p className="text-neutral-600 dark:text-neutral-400 text-sm leading-relaxed flex-1">
+                  {t.quote}
                 </p>
-                <div className="mt-6 pt-4 border-t border-neutral-200 dark:border-neutral-800">
-                  <div className="font-medium text-neutral-900 dark:text-white text-sm">
-                    {t.name}
+                
+                <div className="mt-6 pt-4 border-t border-neutral-200 dark:border-neutral-800 flex items-center gap-3">
+                  <div className={cn("h-10 w-10 rounded-full flex items-center justify-center text-white text-sm font-medium", t.color)}>
+                    {t.initials}
                   </div>
-                  <div className="text-xs text-neutral-500">{t.trade}</div>
+                  <div>
+                    <div className="font-medium text-neutral-900 dark:text-white text-sm">
+                      {t.name}
+                    </div>
+                    <div className="text-xs text-neutral-500">{t.trade}, {t.experience}</div>
+                  </div>
                 </div>
               </Card>
             </ScrollAnimate>
@@ -533,29 +615,52 @@ function Testimonials() {
 
 function CTA() {
   return (
-    <section className="py-24 bg-gradient-to-r from-brand-600 to-brand-500">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+    <section className="py-24 bg-gradient-to-br from-brand-600 via-brand-500 to-brand-600 relative overflow-hidden">
+      {/* Background pattern */}
+      <div className="absolute inset-0 opacity-10" style={{
+        backgroundImage: `linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)`,
+        backgroundSize: '32px 32px',
+      }} />
+      
+      <div className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
         <ScrollAnimate>
+          <Badge className="mb-6 bg-white/10 text-white border-white/20">
+            Limited Time Offer
+          </Badge>
+          
           <h2 className="text-3xl sm:text-4xl font-bold text-white mb-4">
             Ready to Work Smarter?
           </h2>
           <p className="text-lg text-brand-100 mb-8 max-w-xl mx-auto">
             Join 500+ trade professionals who are saving hours every week. Start your free trial today.
           </p>
+          
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-md mx-auto">
             <input
               type="email"
               placeholder="Enter your email"
-              className="w-full sm:flex-1 h-12 px-4 rounded-lg bg-white/10 border border-white/20 text-white placeholder:text-brand-200 focus:outline-none focus:ring-2 focus:ring-white/30"
+              className="w-full sm:flex-1 h-12 px-4 rounded-lg bg-white/10 border border-white/20 text-white placeholder:text-brand-200 focus:outline-none focus:ring-2 focus:ring-white/30 focus:bg-white/15 transition-all"
             />
-            <Button size="lg" className="w-full sm:w-auto bg-white text-brand-600 hover:bg-brand-50">
+            <Button size="lg" className="w-full sm:w-auto bg-white text-brand-600 hover:bg-brand-50 shadow-lg">
               Get Early Access
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
-          <p className="mt-4 text-sm text-brand-200">
-            No credit card required. Free for 14 days.
-          </p>
+          
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-4 text-sm text-brand-100">
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2 className="h-4 w-4" />
+              No credit card required
+            </span>
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2 className="h-4 w-4" />
+              Free for 14 days
+            </span>
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2 className="h-4 w-4" />
+              Cancel anytime
+            </span>
+          </div>
         </ScrollAnimate>
       </div>
     </section>
@@ -620,6 +725,7 @@ function Footer() {
               Blue-Collar<span className="text-brand-400">AI</span>
             </span>
           </div>
+          
           <p className="text-xs text-neutral-500">
             &copy; 2026 Blue-Collar AI. All rights reserved.
           </p>
