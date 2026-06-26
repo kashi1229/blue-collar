@@ -35,6 +35,7 @@ export async function POST(request: NextRequest) {
       user.$id
     ) as any;
     const planId = (userDoc?.plan as string) || 'free';
+    const trade = (userDoc?.trade as string) || 'electrician';
     const usage = await getUsage(
       user.$id, 'codeLookups',
       planId as any,
@@ -74,7 +75,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 4. Look up code with AI
-    const result = await lookupCode(question.trim());
+    const result = await lookupCode(question.trim(), trade);
 
     // 5. Validate AI response structure
     if (!result.answer || !result.codeReference) {

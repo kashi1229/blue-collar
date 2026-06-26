@@ -46,10 +46,11 @@ Build the Code Lookup feature — search input with voice toggle, AI-powered NEC
 
 ### Code Lookup AI API (`app/api/ai/code-lookup/route.ts`)
 - POST endpoint receiving question string
-- Call OpenAI GPT with NEC-focused prompt
-- Include instructions to reference specific NEC sections
+- Fetches user's trade from Appwrite user document
+- Call OpenAI GPT with trade-specific code prompt (NEC for electricians, IPC/UPC for plumbers, IMC for HVAC, IBC for general contractors)
+- Include instructions to reference specific code sections
 - Return structured answer with code reference, section, confidence
-- System prompt includes common NEC sections for electricians
+- System prompt adapts based on user's trade
 
 ## Dependencies
 

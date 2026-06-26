@@ -35,6 +35,7 @@ export async function POST(request: NextRequest) {
       user.$id
     ) as any;
     const planId = (userDoc?.plan as string) || 'free';
+    const trade = (userDoc?.trade as string) || 'electrician';
     const usage = await getUsage(
       user.$id, 'messages',
       planId as any,
@@ -85,7 +86,7 @@ export async function POST(request: NextRequest) {
       : undefined;
 
     // 5. Generate response with AI
-    const result = await generateMessageResponse(message.trim(), aiContext);
+    const result = await generateMessageResponse(message.trim(), aiContext, trade);
 
     // 6. Validate AI response
     if (!result.response) {

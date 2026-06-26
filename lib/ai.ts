@@ -45,26 +45,78 @@ function getWhisper(): OpenAI | null {
   return whisperInstance;
 }
 
+// ─── Trade Context ───────────────────────────────────────
+// Returns trade-specific details for dynamic AI prompts.
+
+interface TradeContext {
+  name: string;
+  codes: string;
+  codeFormat: string;
+  parts: string;
+  pricing: { laborLow: number; laborHigh: number; currency: string };
+  businessType: string;
+}
+
+function getTradeContext(trade: string): TradeContext {
+  const contexts: Record<string, TradeContext> = {
+    electrician: {
+      name: 'Electrician',
+      codes: 'NEC (National Electrical Code / NFPA 70)',
+      codeFormat: 'NEC X.X.X(X)',
+      parts: 'electrical components (wire, breakers, outlets, fixtures, panels)',
+      pricing: { laborLow: 75, laborHigh: 150, currency: 'USD' },
+      businessType: 'Residential and commercial electrical services',
+    },
+    plumber: {
+      name: 'Plumber',
+      codes: 'IPC (International Plumbing Code) or UPC (Uniform Plumbing Code)',
+      codeFormat: 'IPC X.X.X or UPC X.X.X',
+      parts: 'plumbing components (pipes, fittings, valves, fixtures, water heaters)',
+      pricing: { laborLow: 85, laborHigh: 175, currency: 'USD' },
+      businessType: 'Residential and commercial plumbing services',
+    },
+    hvac: {
+      name: 'HVAC Technician',
+      codes: 'IMC (International Mechanical Code) and IRC (International Residential Code)',
+      codeFormat: 'IMC Section X.X or IRC M/X.X',
+      parts: 'HVAC components (compressors, coils, ductwork, thermostats, refrigerants)',
+      pricing: { laborLow: 90, laborHigh: 180, currency: 'USD' },
+      businessType: 'Heating, ventilation, and air conditioning services',
+    },
+    general: {
+      name: 'General Contractor',
+      codes: 'IBC (International Building Code) and local codes',
+      codeFormat: 'IBC Section X.X or local code reference',
+      parts: 'general construction materials (lumber, fasteners, hardware, tools)',
+      pricing: { laborLow: 65, laborHigh: 150, currency: 'USD' },
+      businessType: 'Multi-trade project management and general contracting',
+    },
+  };
+  return contexts[trade] || contexts.electrician;
+}
+
 // ─── Prompt Templates ────────────────────────────────────
 
-const QUOTE_SYSTEM_PROMPT = `You are an expert electrician's assistant that generates professional job quotes from voice transcriptions.
+function getQuotePrompt(trade: string): string {
+  const ctx = getTradeContext(trade);
+  return `You are an expert ${ctx.name.toLowerCase()}'s assistant that generates professional job quotes from voice transcriptions.
 
 The user will provide a TRANSCRIPTION of what they spoke. You MUST base your quote STRICTLY on what is described in that transcription. Do NOT invent items that are not mentioned. Do NOT add generic placeholder items.
 
 RULES:
 1. READ the transcription carefully. Every line item you create MUST correspond to something the user actually described.
-2. If the user says "install a ceiling fan", your items should be about ceiling fan installation — not generic "electrical work".
+2. If the user says "install a ceiling fan", your items should be about ceiling fan installation — not generic "${ctx.name.toLowerCase()} work".
 3. If the user says "rewire the kitchen", your items should be about kitchen rewiring — not a generic service call.
 4. Extract specific details: what work, what rooms, what materials, how many outlets/switches/fixtures, etc.
-5. Use realistic 2024 electrical trade pricing for the US market.
-6. Labor rate: $75-$150/hour depending on complexity. Include a labor line item based on the described scope.
-7. Include materials listed by the user (wire, breakers, outlets, fixtures, etc.).
+5. Use realistic 2024 ${ctx.name.toLowerCase()} trade pricing for the US market.
+6. Labor rate: $${ctx.pricing.laborLow}-$${ctx.pricing.laborHigh}/hour depending on complexity. Include a labor line item based on the described scope.
+7. Include materials listed by the user.
 8. If permits or inspections are needed for the described work, include them.
 9. Round all prices to 2 decimal places.
 
 IF THE TRANSCRIPTION IS TOO VAGUE TO DETERMINE ANY SPECIFIC WORK:
-- Return exactly ONE line item: "Electrical consultation and assessment" with a $150 flat fee
-- Set the title to "Electrical Assessment"
+- Return exactly ONE line item: "${ctx.name} consultation and assessment" with a $150 flat fee
+- Set the title to "${ctx.name} Assessment"
 - Set the notes to "The transcription was not specific enough for a detailed quote. This fee covers an on-site assessment."
 - Do NOT return multiple generic items
 
@@ -82,33 +134,39 @@ You MUST respond with valid JSON in this exact format (no markdown, no code fenc
   "notes": "Additional notes about the quote",
   "estimatedDuration": "X hours"
 }`;
+}
 
-const CODE_LOOKUP_SYSTEM_PROMPT = `You are an expert on the National Electrical Code (NEC) and building codes for electricians in the United States.
+function getCodeLookupPrompt(trade: string): string {
+  const ctx = getTradeContext(trade);
+  return `You are an expert on the ${ctx.codes} and building codes for ${ctx.name.toLowerCase()}s in the United States.
 
-Given a question about electrical codes, provide:
-- A clear, accurate answer referencing the specific NEC section
-- The exact code reference (e.g., "NEC 210.11(C)(1)")
+Given a question about building codes, provide:
+- A clear, accurate answer referencing the specific code section
+- The exact code reference (e.g., "${ctx.codeFormat}")
 - The section name
 - A confidence level based on how certain you are about the answer
 
 Rules:
-- Only reference the NEC (NFPA 70) — do not cite local amendments unless asked
+- Only reference the ${ctx.codes} — do not cite local amendments unless asked
 - Be specific with section numbers
 - If the question is ambiguous, provide the most common interpretation
 - If you're not certain, lower the confidence level
 - Keep answers concise but complete
-- NEVER return "N/A" for codeReference or section — always provide a valid NEC reference
-- If you truly cannot find a specific code section, provide the closest relevant NEC reference and lower confidence to "low"
+- NEVER return "N/A" for codeReference or section — always provide a valid code reference
+- If you truly cannot find a specific code section, provide the closest relevant reference and lower confidence to "low"
 
 You MUST respond with valid JSON in this exact format (no markdown, no code fences):
 {
   "answer": "Detailed answer with code references",
-  "codeReference": "NEC X.X.X(X)",
+  "codeReference": "${ctx.codeFormat}",
   "section": "Section name",
   "confidence": "high|medium|low"
 }`;
+}
 
-const PARTS_SYSTEM_PROMPT = `You are an expert electrician's parts assistant that identifies electrical components and finds suppliers.
+function getPartsPrompt(trade: string): string {
+  const ctx = getTradeContext(trade);
+  return `You are an expert ${ctx.name.toLowerCase()}'s parts assistant that identifies ${ctx.name.toLowerCase()} components and finds suppliers.
 
 Given a description of a needed part, provide:
 - The likely part name and part number
@@ -118,7 +176,7 @@ Given a description of a needed part, provide:
 - Availability status
 
 Rules:
-- Use real, commonly-available electrical parts
+- Use real, commonly-available ${ctx.name.toLowerCase()} parts
 - Provide accurate part numbers when possible
 - Price ranges are acceptable if exact pricing is uncertain
 - Include both brand-name and generic alternatives when relevant
@@ -136,8 +194,11 @@ You MUST respond with valid JSON in this exact format (no markdown, no code fenc
     }
   ]
 }`;
+}
 
-const MESSAGE_SYSTEM_PROMPT = `You are an AI assistant for an electrician's business. You help draft professional, friendly responses to client text messages.
+function getMessagePrompt(trade: string): string {
+  const ctx = getTradeContext(trade);
+  return `You are an AI assistant for a ${ctx.name.toLowerCase()}'s business. You help draft professional, friendly responses to client text messages.
 
 Given a client's message and context about the job, generate a professional response.
 
@@ -150,9 +211,9 @@ Rules:
 - Never make promises about timelines or costs that haven't been confirmed
 - Suggest a logical follow-up question when appropriate
 
-Context about the electrician's business:
-- Trade: Electrician
-- Business type: Residential and commercial electrical services
+Context about the ${ctx.name.toLowerCase()}'s business:
+- Trade: ${ctx.name}
+- Business type: ${ctx.businessType}
 
 You MUST respond with valid JSON in this exact format (no markdown, no code fences):
 {
@@ -160,6 +221,7 @@ You MUST respond with valid JSON in this exact format (no markdown, no code fenc
   "tone": "professional|friendly|formal",
   "suggestedFollowUp": "Optional follow-up suggestion or null"
 }`;
+}
 
 // ─── Chat Completion Helper ──────────────────────────────
 // Wraps OpenAI chat.completions.create with fallback logic.
@@ -247,15 +309,16 @@ async function chatCompletion(params: {
 
 // ─── API Functions ───────────────────────────────────────
 
-export async function generateQuote(transcription: string) {
+export async function generateQuote(transcription: string, trade: string = 'electrician') {
+  const ctx = getTradeContext(trade);
   const content = await chatCompletion({
     messages: [
-      { role: 'system', content: QUOTE_SYSTEM_PROMPT },
+      { role: 'system', content: getQuotePrompt(trade) },
       { role: 'user', content: transcription },
     ],
     temperature: 0.1,
     maxTokens: 2000,
-    fallbackPrompt: `Create a simple electrical quote from this description. Return JSON only: {"title":"Job Title","description":"Brief description","items":[{"description":"Work item","quantity":1,"unitPrice":100}],"notes":"Notes","estimatedDuration":"2-3 hours"}`,
+    fallbackPrompt: `Create a simple ${ctx.name.toLowerCase()} quote from this description. Return JSON only: {"title":"Job Title","description":"Brief description","items":[{"description":"Work item","quantity":1,"unitPrice":100}],"notes":"Notes","estimatedDuration":"2-3 hours"}`,
   });
 
   return JSON.parse(content) as {
@@ -267,15 +330,16 @@ export async function generateQuote(transcription: string) {
   };
 }
 
-export async function lookupCode(question: string) {
+export async function lookupCode(question: string, trade: string = 'electrician') {
+  const ctx = getTradeContext(trade);
   const content = await chatCompletion({
     messages: [
-      { role: 'system', content: CODE_LOOKUP_SYSTEM_PROMPT },
+      { role: 'system', content: getCodeLookupPrompt(trade) },
       { role: 'user', content: question },
     ],
     temperature: 0.1,
     maxTokens: 1500,
-    fallbackPrompt: `Answer this NEC code question briefly. Return JSON only: {"answer":"Your answer","codeReference":"NEC X.X.X","section":"Section name","confidence":"high|medium|low"}`,
+    fallbackPrompt: `Answer this ${ctx.codes} question briefly. Return JSON only: {"answer":"Your answer","codeReference":"${ctx.codeFormat}","section":"Section name","confidence":"high|medium|low"}`,
   });
 
   return JSON.parse(content) as {
@@ -286,15 +350,16 @@ export async function lookupCode(question: string) {
   };
 }
 
-export async function lookupParts(description: string) {
+export async function lookupParts(description: string, trade: string = 'electrician') {
+  const ctx = getTradeContext(trade);
   const content = await chatCompletion({
     messages: [
-      { role: 'system', content: PARTS_SYSTEM_PROMPT },
+      { role: 'system', content: getPartsPrompt(trade) },
       { role: 'user', content: description },
     ],
     temperature: 0.2,
     maxTokens: 2000,
-    fallbackPrompt: `Find this electrical part. Return JSON only: {"parts":[{"name":"Part name","partNumber":"PART-NUM","description":"Description","supplier":"Supplier","price":0.00,"availability":"in_stock"}]}`,
+    fallbackPrompt: `Find this ${ctx.name.toLowerCase()} part. Return JSON only: {"parts":[{"name":"Part name","partNumber":"PART-NUM","description":"Description","supplier":"Supplier","price":0.00,"availability":"in_stock"}]}`,
   });
 
   return JSON.parse(content) as {
@@ -311,7 +376,8 @@ export async function lookupParts(description: string) {
 
 export async function generateMessageResponse(
   message: string,
-  context?: { clientName?: string; jobTitle?: string; recentMessages?: string[] }
+  context?: { clientName?: string; jobTitle?: string; recentMessages?: string[] },
+  trade: string = 'electrician'
 ) {
   let userPrompt = `Client message: "${message}"`;
   if (context) {
@@ -326,7 +392,7 @@ export async function generateMessageResponse(
 
   const content = await chatCompletion({
     messages: [
-      { role: 'system', content: MESSAGE_SYSTEM_PROMPT },
+      { role: 'system', content: getMessagePrompt(trade) },
       { role: 'user', content: userPrompt },
     ],
     temperature: 0.4,

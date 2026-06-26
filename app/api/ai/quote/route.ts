@@ -35,6 +35,7 @@ export async function POST(request: NextRequest) {
       user.$id
     ) as any;
     const planId = (userDoc?.plan as string) || 'free';
+    const trade = (userDoc?.trade as string) || 'electrician';
     const usage = await getUsage(
       user.$id, 'quotes',
       planId as any,
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest) {
 
     // 5. Generate quote with AI
     console.log('[Quote API] Transcription received:', transcription.slice(0, 200));
-    const result = await generateQuote(transcription.trim());
+    const result = await generateQuote(transcription.trim(), trade);
     console.log('[Quote API] AI response:', JSON.stringify(result, null, 2).slice(0, 500));
 
     // 6. Validate AI response structure

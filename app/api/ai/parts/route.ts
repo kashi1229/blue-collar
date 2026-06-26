@@ -35,6 +35,7 @@ export async function POST(request: NextRequest) {
       user.$id
     ) as any;
     const planId = (userDoc?.plan as string) || 'free';
+    const trade = (userDoc?.trade as string) || 'electrician';
     const usage = await getUsage(
       user.$id, 'parts',
       planId as any,
@@ -74,7 +75,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 4. Look up parts with AI
-    const result = await lookupParts(description.trim());
+    const result = await lookupParts(description.trim(), trade);
 
     // 5. Validate AI response structure
     if (!result.parts || !Array.isArray(result.parts) || result.parts.length === 0) {

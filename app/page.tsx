@@ -144,7 +144,7 @@ function Hero() {
         >
           <Badge className="mb-6 bg-brand-500/10 text-brand-400 border-brand-500/20">
             <Zap className="h-3 w-3 mr-1" />
-            Built for Electricians
+            Built for Trade Pros
           </Badge>
 
           <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold text-white leading-tight tracking-tight">
@@ -179,7 +179,7 @@ function Hero() {
           >
             {[
               { icon: Clock, value: '2-3 hrs', label: 'Saved Daily' },
-              { icon: Users, value: '7M+', label: 'Electricians' },
+              { icon: Users, value: '7M+', label: 'Trade Pros' },
               { icon: TrendingUp, value: '#1', label: 'Voice-First Tool' },
             ].map((stat, i) => (
               <div key={i} className="text-center">
@@ -353,7 +353,7 @@ const plans = [
   {
     name: 'Starter',
     monthlyPrice: 49,
-    description: 'For solo electricians getting started',
+    description: 'For solo trade pros getting started',
     features: [
       'Everything in Free',
       '50 jobs, 50 quotes, 30 invoices/mo',
@@ -367,7 +367,7 @@ const plans = [
   {
     name: 'Pro',
     monthlyPrice: 99,
-    description: 'For growing electrical businesses',
+    description: 'For growing trade businesses',
     features: [
       'Everything in Starter',
       'Unlimited jobs, quotes, invoices',
@@ -477,13 +477,13 @@ const testimonials = [
   },
   {
     name: 'Sarah Chen',
-    trade: 'Electrical Contractor',
-    quote: 'The code lookup feature alone is worth $99/month. No more flipping through my NEC book on job sites.',
+    trade: 'Licensed Plumber',
+    quote: 'The code lookup feature is a game-changer. I can look up IPC references on the spot instead of calling the inspector. Saves me hours every week.',
     rating: 5,
   },
   {
     name: 'James Walker',
-    trade: 'Journeyman Electrician',
+    trade: 'HVAC Technician',
     quote: 'My clients love getting professional quotes instantly. I\'ve closed 40% more jobs since I started using Blue-Collar AI.',
     rating: 5,
   },
@@ -497,7 +497,7 @@ function Testimonials() {
           <div className="text-center mb-16">
             <Badge className="mb-4">Testimonials</Badge>
             <h2 className="text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-white">
-              Trusted by Electricians
+              Trusted by Trade Pros
             </h2>
           </div>
         </ScrollAnimate>
@@ -540,7 +540,7 @@ function CTA() {
             Ready to Work Smarter?
           </h2>
           <p className="text-lg text-brand-100 mb-8 max-w-xl mx-auto">
-            Join 500+ electricians who are saving hours every week. Start your free trial today.
+            Join 500+ trade professionals who are saving hours every week. Start your free trial today.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-md mx-auto">
             <input

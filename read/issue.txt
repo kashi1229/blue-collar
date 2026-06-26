@@ -1,15 +1,9 @@
-1/1
-
-Next.js 16.2.9
-Turbopack
-Console AppwriteException
-
-
-
-Invalid document structure: Unknown attribute: "notifyEmail"
-Call Stack
-3
-
-Show 2 ignore-listed frame(s)
-Generator.next
-<anonymous>
+[browser] Quote generation error: Error: Server Appwrite not configured
+    at handleGenerateQuote (app/(dashboard)/estimator/page.tsx:144:15)
+  142 |           return;
+  143 |         }
+> 144 |         throw new Error(data.error || 'Failed to generate quote');
+      |               ^
+  145 |       }
+  146 |
+  147 |       if (data.data?.items) { (app/(dashboard)

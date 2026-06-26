@@ -2,16 +2,16 @@
 
 ## What This Application Does
 
-Blue-Collar AI is a voice-first web application designed exclusively for electricians to automate the business side of their trade. It uses AI to generate professional quotes from voice descriptions, look up building codes, create invoices, find parts, handle client communications, and maintain a searchable job history — all from a single dashboard.
+Blue-Collar AI is a voice-first web application designed for trade professionals (electricians, plumbers, HVAC technicians, and general contractors) to automate the business side of their trade. It uses AI to generate professional quotes from voice descriptions, look up building codes, create invoices, find parts, handle client communications, and maintain a searchable job history — all from a single dashboard.
 
 ## Goals
 
-1. Eliminate 2-3 hours of daily administrative work for electricians
-2. Provide instant, accurate building code lookups via voice or text
+1. Eliminate 2-3 hours of daily administrative work for trade professionals
+2. Provide instant, accurate building code lookups via voice or text (NEC, IPC, IMC, IBC)
 3. Generate professional quote PDFs from voice descriptions in under 60 seconds
 4. Automate invoice creation and payment collection via Stripe
-5. Help electricians find correct parts with supplier availability
-6. Auto-respond to common client text messages while the electrician is on the job
+5. Help trade pros find correct parts with supplier availability
+6. Auto-respond to common client text messages while the trade pro is on the job
 7. Maintain a fully searchable job history log accessible by voice
 
 ## Core User Flow
@@ -30,10 +30,10 @@ Blue-Collar AI is a voice-first web application designed exclusively for electri
 ## Features
 
 ### Core Features (MVP)
-- Voice-to-quote estimation with PDF output
-- NEC building code lookup (AI-powered)
+- Voice-to-quote estimation with PDF output (trade-specific pricing)
+- Building code lookup (AI-powered: NEC, IPC, IMC, IBC based on user trade)
 - Invoice generation and Stripe payment collection
-- Parts identification and supplier lookup
+- Parts identification and supplier lookup (trade-specific parts)
 - Client text message auto-response
 - Searchable job history log
 
