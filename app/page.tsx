@@ -225,36 +225,42 @@ const features = [
     number: '01',
     title: 'Voice Estimator',
     description: 'Describe a job out loud. AI generates a professional quote with line items in seconds.',
+    href: '/features/voice-estimator',
   },
   {
     icon: Search,
     number: '02',
     title: 'Code Lookup',
     description: 'Ask any building code question. Get instant NEC answers with section references.',
+    href: '/features/code-lookup',
   },
   {
     icon: FileText,
     number: '03',
     title: 'Invoice & Payment',
     description: 'Auto-generate invoices from completed jobs. Collect payments via Stripe.',
+    href: '/features/invoice-payment',
   },
   {
     icon: Package,
     number: '04',
     title: 'Parts Assistant',
     description: 'Describe what you need. AI finds exact part numbers and supplier availability.',
+    href: '/features/parts-assistant',
   },
   {
     icon: MessageSquare,
     number: '05',
     title: 'Client Texting AI',
     description: 'Auto-respond to client texts while you\'re on the job. Never miss a lead.',
+    href: '/features/client-texting',
   },
   {
     icon: Clock,
     number: '06',
     title: 'Job History',
     description: 'Every job, every client, searchable by voice. Your entire business in one place.',
+    href: '/features/job-history',
   },
 ];
 
@@ -279,30 +285,32 @@ function Features() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {features.map((feature, i) => (
             <ScrollAnimate key={i} delay={i * 0.1}>
-              <Card className="h-full hover:shadow-lg hover:-translate-y-1 transition-all duration-300 group cursor-default relative overflow-hidden">
-                {/* Gradient accent line */}
-                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-brand-400 to-brand-600 opacity-0 group-hover:opacity-100 transition-opacity" />
-                
-                <div className="flex items-start justify-between mb-4">
-                  <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-brand-500/10 to-brand-500/5 flex items-center justify-center group-hover:from-brand-500/20 group-hover:to-brand-500/10 transition-all">
-                    <feature.icon className="h-6 w-6 text-brand-500" />
+              <Link href={feature.href} className="block">
+                <Card className="h-full hover:shadow-lg hover:-translate-y-1 transition-all duration-300 group cursor-pointer relative overflow-hidden">
+                  {/* Gradient accent line */}
+                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-brand-400 to-brand-600 opacity-0 group-hover:opacity-100 transition-opacity" />
+                  
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-brand-500/10 to-brand-500/5 flex items-center justify-center group-hover:from-brand-500/20 group-hover:to-brand-500/10 transition-all">
+                      <feature.icon className="h-6 w-6 text-brand-500" />
+                    </div>
+                    <span className="text-xs font-mono text-neutral-300 dark:text-neutral-700">{feature.number}</span>
                   </div>
-                  <span className="text-xs font-mono text-neutral-300 dark:text-neutral-700">{feature.number}</span>
-                </div>
-                
-                <h3 className="text-lg font-semibold text-neutral-900 dark:text-white mb-2">
-                  {feature.title}
-                </h3>
-                <p className="text-neutral-500 dark:text-neutral-400 text-sm leading-relaxed">
-                  {feature.description}
-                </p>
-                
-                <div className="mt-4 pt-4 border-t border-neutral-100 dark:border-neutral-800">
-                  <span className="text-xs font-medium text-brand-500 group-hover:text-brand-600 transition-colors flex items-center gap-1">
-                    Learn more <ArrowRight className="h-3 w-3" />
-                  </span>
-                </div>
-              </Card>
+                  
+                  <h3 className="text-lg font-semibold text-neutral-900 dark:text-white mb-2">
+                    {feature.title}
+                  </h3>
+                  <p className="text-neutral-500 dark:text-neutral-400 text-sm leading-relaxed">
+                    {feature.description}
+                  </p>
+                  
+                  <div className="mt-4 pt-4 border-t border-neutral-100 dark:border-neutral-800">
+                    <span className="text-xs font-medium text-brand-500 group-hover:text-brand-600 transition-colors flex items-center gap-1">
+                      Learn more <ArrowRight className="h-3 w-3" />
+                    </span>
+                  </div>
+                </Card>
+              </Link>
             </ScrollAnimate>
           ))}
         </div>

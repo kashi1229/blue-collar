@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- Phase 30: Landing Page UI/UX Polish ✅
+- Phase 31: Feature Detail Pages ✅
 
 ## Current Goal
 
-- Production-ready landing page with industrial-grade visual polish
+- Complete landing page with feature detail pages for all 6 features
 
 ## Completed
 
@@ -254,6 +254,7 @@ Update this file after every meaningful implementation change.
 - Production deployment (Vercel/Railway)
 - Add real-time subscriptions to remaining pages (jobs, invoices, code-lookup, parts) if needed
 - Landing page visual review in browser (dark mode, mobile responsiveness)
+- Feature detail pages visual review
 
 ## Phase 28: Onboarding Redirect Fix ✅
 
@@ -819,4 +820,35 @@ Landing page looked plain — needed industrial-grade, professional design polis
 ### Verification
 - `npx tsc --noEmit` — ✅ clean
 - `npm run build` — ✅ clean (32 routes)
+
+---
+
+## Phase 31: Feature Detail Pages
+
+### Problem
+Landing page feature cards had "Learn more" links that went nowhere. Needed 6 dedicated detail pages for each feature.
+
+### Fix
+- Created `lib/features.ts` — Structured content data for all 6 features (slug, icon, steps, benefits, use cases, CTA)
+- Created `components/features/feature-detail.tsx` — Shared layout component with hero, how-it-works, benefits, use cases, CTA, footer
+- Created `app/features/[slug]/page.tsx` — Dynamic route with `generateStaticParams` for all 6 slugs, `generateMetadata` for SEO
+- Updated `app/page.tsx` — Added `href` to features array, wrapped cards in `<Link>`, changed `cursor-default` to `cursor-pointer`
+
+### Files Changed
+- **Created:** `lib/features.ts`, `components/features/feature-detail.tsx`, `app/features/[slug]/page.tsx`
+- **Edited:** `app/page.tsx` (features array + card wrapping)
+
+### Feature Pages
+| Route | Feature |
+|---|---|
+| `/features/voice-estimator` | Voice Estimator |
+| `/features/code-lookup` | Code Lookup |
+| `/features/invoice-payment` | Invoice & Payment |
+| `/features/parts-assistant` | Parts Assistant |
+| `/features/client-texting` | Client Texting AI |
+| `/features/job-history` | Job History |
+
+### Verification
+- `npx tsc --noEmit` — ✅ clean
+- `npm run build` — ✅ clean (38 routes, all 6 feature pages SSG)
 
